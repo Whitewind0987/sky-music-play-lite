@@ -76,7 +76,7 @@ function makeProps(enabled: boolean, selectedIds: string[] = []) {
     onExportLocalSong: noOp,
     onMoveLocalSong: noOp,
     onDeletePlaylist: noOp,
-    onImportFiles: noOp,
+    onChooseScoreFiles: noOp,
     onLocateSelectedSong: noOp,
     onPaginationNotice: noOp,
     onPrepareSong: noOp,

@@ -52,6 +52,7 @@ import { usePlaybackShortcuts } from "./hooks/usePlaybackShortcuts";
 import { usePlayerScoreVisualization } from "./hooks/usePlayerScoreVisualization";
 import { usePreviewPlayback } from "./hooks/usePreviewPlayback";
 import { useScoreLibrary } from "./hooks/useScoreLibrary";
+import { useScoreImport } from "./hooks/useScoreImport";
 import { useScoreRecording } from "./hooks/useScoreRecording";
 import { useScoreUpgradeGuard } from "./hooks/useScoreUpgradeGuard";
 import { useUpdateCheck } from "./hooks/useUpdateCheck";
@@ -441,6 +442,14 @@ function App() {
     text: text.logs,
   });
 
+  const { handleChooseScoreFiles, handleImportScoreFiles } = useScoreImport({
+    playbackActive: isAnyPlaybackActive,
+    importFiles: scoreLibrary.handleImportScoreFiles,
+    onBlocked: () => appendLog(text.logs.importBlockedDuringPlayback),
+    onPickerError: () => showAppNotice(text.library.importPickerFailed),
+    pickerTitle: text.library.importTitle,
+  });
+
   useEffect(() => {
     let isMounted = true;
 
@@ -589,15 +598,6 @@ function App() {
     } catch (error) {
       console.warn("Failed to open user manual.", error);
     }
-  }
-
-  function handleImportScoreFiles(files: File[]) {
-    if (isAnyPlaybackActive) {
-      appendLog(text.logs.importBlockedDuringPlayback);
-      return;
-    }
-
-    void scoreLibrary.handleImportScoreFiles(files);
   }
 
   function handleAppDragEnter(event: ReactDragEvent<HTMLElement>) {
@@ -836,7 +836,7 @@ function App() {
             )
           }
           onDeletePlaylist={libraryDialogs.requestDeletePlaylist}
-          onImportFiles={handleImportScoreFiles}
+          onChooseScoreFiles={handleChooseScoreFiles}
           onLocateSelectedSong={scoreLibrary.handleLocateSelectedSong}
           onPaginationNotice={showAppNotice}
           onPrepareSong={warmPlaybackPlan}

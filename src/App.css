@@ -1312,6 +1312,10 @@ button {
   outline-offset: 2px;
 }
 
+.library-import-area .library-import-button:focus:not(:focus-visible) {
+  outline: none;
+}
+
 .library-sort-trigger > span {
   min-width: 0;
   overflow: hidden;

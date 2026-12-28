@@ -71,7 +71,7 @@ function props(overrides: Partial<ComponentProps<typeof LibraryPanel>> = {}) {
     onExportLocalSong: noOp,
     onMoveLocalSong: noOp,
     onDeletePlaylist: noOp,
-    onImportFiles: noOp,
+    onChooseScoreFiles: noOp,
     onLocateSelectedSong: noOp,
     onPaginationNotice: noOp,
     onPrepareSong: noOp,

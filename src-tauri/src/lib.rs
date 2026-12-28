@@ -4,6 +4,7 @@ mod app_window;
 mod custom_instruments;
 mod experimental_input;
 mod imported_scores;
+mod score_import_picker;
 mod score_recording;
 mod window_state;
 use experimental_input::{
@@ -198,6 +199,7 @@ fn cancel_score_recording(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -216,6 +218,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            score_import_picker::pick_score_import_files,
             find_sky_window,
             cancel_score_recording,
             get_sky_window_monitor_state,

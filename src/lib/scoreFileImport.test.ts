@@ -8,6 +8,7 @@ import {
 import { getSustainTailMs } from "./libraryCollections";
 import {
   isSupportedScoreFileName,
+  parseScoreFileBytes,
   parseScoreFileContent,
   parseScoreFileSongAtIndex,
   ScoreFileImportError,
@@ -75,6 +76,19 @@ describe("isSupportedScoreFileName", () => {
 });
 
 describe("parseScoreFileContent success cases", () => {
+  it.each([true, false])("imports UTF-16 JSON with a BOM (little endian: %s)", littleEndian => {
+    const name = "编码测试";
+    const json = JSON.stringify([createRawSong({ name })]);
+    const buffer = new ArrayBuffer((json.length + 1) * 2);
+    const view = new DataView(buffer);
+    view.setUint16(0, 0xfeff, littleEndian);
+    for (let index = 0; index < json.length; index++) {
+      view.setUint16((index + 1) * 2, json.charCodeAt(index), littleEndian);
+    }
+
+    expect(parseScoreFileBytes(buffer)).toMatchObject([{ name }]);
+  });
+
   it("parses a valid song array", () => {
     const songs = parseScoreFileContent(JSON.stringify([createRawSong()]));
 

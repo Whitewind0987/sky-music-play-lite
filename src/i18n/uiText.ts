@@ -138,6 +138,7 @@ export const uiText = {
       aria: "曲库页面",
       importEyebrow: "本地曲谱",
       importTitle: "导入曲谱",
+      importPickerFailed: "无法打开曲谱文件选择窗口，请重试。",
       importDisabledDescription: "播放中不能导入曲谱，请先停止播放。",
       importDescription:
         "导入一个或多个 SkyStudio-style JSON / TXT 曲谱文件。",
@@ -996,6 +997,7 @@ export const uiText = {
       aria: "Library page",
       importEyebrow: "Local scores",
       importTitle: "Import scores",
+      importPickerFailed: "Could not open the score file picker. Please try again.",
       importDisabledDescription: "Stop playback before importing scores.",
       importDescription:
         "Import one or more SkyStudio-style JSON / TXT score files.",

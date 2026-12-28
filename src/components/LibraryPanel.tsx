@@ -104,7 +104,7 @@ type LibraryPanelProps = {
   onRemoveSongsFromLiked?: (songIds: LibrarySongId[]) => void;
   onMoveSelectedSongs?: (group: LocalLibraryGroup) => LibrarySongId[];
   onDeletePlaylist: (playlistId: string) => void;
-  onImportFiles: (files: File[]) => void;
+  onChooseScoreFiles: () => void;
   onLocateSelectedSong: () => void;
   onPaginationNotice: (message: string) => void;
   onPrepareSong: (songIndex: number) => void;
@@ -399,10 +399,6 @@ function formatDuration(durationMs: number) {
   return `${minutes}:${seconds}`;
 }
 
-function readFilesFromInput(fileList: FileList | null) {
-  return Array.from(fileList ?? []);
-}
-
 function HeartIcon({ isLiked }: { isLiked: boolean }) {
   return (
     <Heart
@@ -486,39 +482,24 @@ function LibraryPlusIcon() {
 
 function LibraryImportArea({
   importDisabled,
-  onImportFiles,
+  onChooseScoreFiles,
   text,
 }: Pick<
   LibraryPanelProps,
-  "importDisabled" | "onImportFiles" | "text"
+  "importDisabled" | "onChooseScoreFiles" | "text"
 >) {
   return (
     <div className="library-import-area">
-      <label
+      <button
         className={`library-import-button${importDisabled ? " is-disabled" : ""}`}
-        aria-disabled={importDisabled}
-        title={importDisabled ? text.importDisabledDescription : undefined}
+        disabled={importDisabled}
+        onClick={onChooseScoreFiles}
+        title={importDisabled ? text.importDisabledDescription : text.importDescription}
+        type="button"
       >
         <LibraryPlusIcon />
         <span>{text.importTitle}</span>
-        <input
-          accept=".json,.txt"
-          aria-label={text.importLabel}
-          title={importDisabled ? undefined : text.importDescription}
-          disabled={importDisabled}
-          multiple
-          type="file"
-          onChange={(event) => {
-            const files = readFilesFromInput(event.currentTarget.files);
-
-            if (files.length > 0) {
-              onImportFiles(files);
-            }
-
-            event.currentTarget.value = "";
-          }}
-        />
-      </label>
+      </button>
     </div>
   );
 }
@@ -1451,7 +1432,7 @@ export function LibraryPanel({
   onAddSongsToLiked,
   onRemoveSongsFromLiked,
   onDeletePlaylist,
-  onImportFiles,
+  onChooseScoreFiles,
   onLocateSelectedSong,
   onPaginationNotice,
   onPlayAll,
@@ -1677,7 +1658,7 @@ export function LibraryPanel({
             {isLocalImports ? (
               <LibraryImportArea
                 importDisabled={importDisabled}
-                onImportFiles={onImportFiles}
+                onChooseScoreFiles={onChooseScoreFiles}
                 text={text}
               />
             ) : null}

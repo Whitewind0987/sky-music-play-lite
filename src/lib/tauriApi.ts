@@ -39,6 +39,23 @@ export type ImportedScoreFileMetadata = {
   sizeBytes: number;
 };
 
+export type ScoreImportFile = Pick<File, "name" | "arrayBuffer">;
+
+export async function pickScoreImportFiles(title: string): Promise<ScoreImportFile[]> {
+  const selected = await invoke<Array<{
+    fileName: string;
+    result: { Ok: number[] } | { Err: string };
+  }>>("pick_score_import_files", { title });
+
+  return selected.map(({ fileName, result }) => ({
+    name: fileName,
+    async arrayBuffer() {
+      if ("Err" in result) throw new Error(result.Err);
+      return Uint8Array.from(result.Ok).buffer;
+    },
+  }));
+}
+
 export type ImportedScoreReconcileEntry = {
   songId: LibrarySongId;
   song: Song;

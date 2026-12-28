@@ -54,7 +54,7 @@ import {
 import { deleteLocalSongWithScoreFile } from "../lib/localSongDeletion";
 import {
   isSupportedScoreFileName,
-  parseScoreFileContent,
+  parseScoreFileBytes,
 } from "../lib/scoreFileImport";
 import {
   storeUniqueImportedSongs,
@@ -68,6 +68,7 @@ import {
   openExportedScoresDirectory,
   readImportedScoreSong,
   saveImportedScoreSong as saveImportedScoreSongFile,
+  type ScoreImportFile,
 } from "../lib/tauriApi";
 import type { PersistedAppData } from "../types/appData";
 import type {
@@ -407,7 +408,7 @@ export function useScoreLibrary({
     setPlaybackSongId(songId);
   }
 
-  async function handleImportScoreFiles(files: File[]) {
+  async function handleImportScoreFiles(files: ScoreImportFile[]) {
     if (files.length === 0) {
       return;
     }
@@ -422,8 +423,7 @@ export function useScoreLibrary({
           throw new Error(text.score.unsupportedFile);
         }
 
-        const content = await file.text();
-        const songs = parseScoreFileContent(content);
+        const songs = parseScoreFileBytes(await file.arrayBuffer());
 
         importedSongsFromFiles.push(
           ...songs.map((song) => ({

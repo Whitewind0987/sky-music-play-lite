@@ -50,6 +50,17 @@ export function isSupportedScoreFileName(fileName: string) {
   );
 }
 
+export function parseScoreFileBytes(buffer: ArrayBuffer): Song[] {
+  const bytes = new Uint8Array(buffer);
+  let encoding = "utf-8";
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) {
+    encoding = "utf-16le";
+  } else if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    encoding = "utf-16be";
+  }
+  return parseScoreFileContent(new TextDecoder(encoding).decode(bytes));
+}
+
 export function parseScoreFileContent(content: string): Song[] {
   if (content.trim().length === 0) {
     throw new ScoreFileImportError("emptyFile");
