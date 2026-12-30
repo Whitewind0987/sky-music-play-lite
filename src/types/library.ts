@@ -8,8 +8,26 @@ export type LibrarySongId = string;
 export type LibrarySongPlayCounts = Record<LibrarySongId, number>;
 export type LibrarySongSource = "built-in" | "local-import";
 export type LocalLibraryGroup = "imported" | "converted";
+export type ScoreSourceFormat =
+  | "skystudio"
+  | "scores-v2"
+  | "encrypted"
+  | "skysheet";
+export type ScoreSourceVariant = "composed" | "recorded";
+export type ScoreSourceMetadata = {
+  arranger?: string;
+  author?: string;
+  sourceFormat?: ScoreSourceFormat;
+  sourceVariant?: ScoreSourceVariant;
+  sourceVersion?: number;
+};
+export type ScoreInfoDetails = ScoreSourceMetadata & {
+  longNoteCount?: number;
+};
 
 export type LocalSongMetadata = {
+  arranger?: string;
+  author?: string;
   bitsPerPage: number;
   bpm: number;
   contentFingerprint?: string;
@@ -17,12 +35,16 @@ export type LocalSongMetadata = {
   formatVersion?: 1 | 2;
   isComposed: boolean;
   lastNoteTimeMs: number;
+  longNoteCount?: number;
   name: string;
   noteCount: number;
   noteGroupCount: number;
   noteGroupDelaysMs?: number[];
   noteGroupMaxHoldMs?: number[];
   pitchLevel: number;
+  sourceFormat?: ScoreSourceFormat;
+  sourceVariant?: ScoreSourceVariant;
+  sourceVersion?: number;
   sustainTailMs?: number;
 };
 

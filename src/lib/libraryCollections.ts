@@ -4,12 +4,17 @@ import type {
   LikedSongEntry,
   LocalLibrarySong,
   LocalSongMetadata,
+  ScoreSourceMetadata,
   UserPlaylist,
 } from "../types/library";
 import type { Song } from "../types/score";
 import {
   groupNotesByFiniteSourceTime,
 } from "./scoreTiming";
+import {
+  countLongNotes,
+  normalizeScoreSourceMetadata,
+} from "./scoreSourceMetadata";
 
 let generatedIdCounter = 0;
 
@@ -27,7 +32,10 @@ export function createLibrarySong(
   };
 }
 
-export function createLocalSongMetadata(song: Song): LocalSongMetadata {
+export function createLocalSongMetadata(
+  song: Song,
+  sourceMetadata: ScoreSourceMetadata = {},
+): LocalSongMetadata {
   const noteGroups = groupNotesByFiniteSourceTime(song.songNotes);
   const noteGroupTimes = noteGroups.map((group) => group.sourceTimeMs);
   const noteGroupDelaysMs = noteGroupTimes.map((time, index) =>
@@ -37,6 +45,7 @@ export function createLocalSongMetadata(song: Song): LocalSongMetadata {
     (group) => group.maxExplicitDurationMs,
   );
   const sustainTailMs = getSustainTailMs(song.songNotes);
+  const normalizedSourceMetadata = normalizeScoreSourceMetadata(sourceMetadata);
 
   return {
     ...(sustainTailMs > 0 ? { sustainTailMs } : {}),
@@ -50,12 +59,14 @@ export function createLocalSongMetadata(song: Song): LocalSongMetadata {
       noteGroupTimes.length === 0
         ? 0
         : Math.max(0, noteGroupTimes[noteGroupTimes.length - 1] ?? 0),
+    longNoteCount: countLongNotes(song.songNotes),
     name: song.name,
     noteCount: song.songNotes.length,
     noteGroupCount: noteGroupTimes.length,
     noteGroupDelaysMs,
     noteGroupMaxHoldMs,
     pitchLevel: song.pitchLevel,
+    ...normalizedSourceMetadata,
   };
 }
 

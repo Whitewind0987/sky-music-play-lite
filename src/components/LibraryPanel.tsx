@@ -28,6 +28,7 @@ import { useLibraryToolbarVisibility } from "../hooks/useLibraryToolbarVisibilit
 import { useLibraryRowReorder } from "../hooks/useLibraryRowReorder";
 import { getLibraryEditModeActions } from "../lib/librarySortEditing";
 import { LibrarySortingControl } from "./LibrarySortingControl";
+import { ScoreInfoDialog } from "./ScoreInfoDialog";
 import type { LibrarySortingControls } from "../types/librarySorting";
 import { UpgradeScoreToV2Dialog } from "./UpgradeScoreToV2Dialog";
 import type {
@@ -59,6 +60,7 @@ import type {
   LibrarySongListItem,
   LibrarySongPlayCounts,
   LocalLibraryGroup,
+  ScoreInfoDetails,
   UserPlaylist,
 } from "../types/library";
 import type { Song } from "../types/score";
@@ -107,6 +109,7 @@ type LibraryPanelProps = {
   onMoveSelectedSongs?: (group: LocalLibraryGroup) => LibrarySongId[];
   onDeletePlaylist: (playlistId: string) => void;
   onChooseScoreFiles: () => void;
+  onLoadScoreInfo: (songId: LibrarySongId) => Promise<ScoreInfoDetails>;
   onLocateSelectedSong: () => void;
   onPaginationNotice: (message: string) => void;
   onPrepareSong: (songIndex: number) => void;
@@ -680,6 +683,7 @@ function LibraryActionMenu({
   onExportLocalSong,
   onMoveLocalSong,
   onOpenCollectDialog,
+  onOpenScoreInfo,
   onPlaySong,
   onPlaySongNext,
   onPrepareSong,
@@ -712,6 +716,7 @@ function LibraryActionMenu({
   item: LibrarySongListItem;
   onClose: () => void;
   onOpenCollectDialog: (item: LibrarySongListItem) => void;
+  onOpenScoreInfo: (item: LibrarySongListItem) => void;
   onRequestUpgrade: (item: LibrarySongListItem) => void;
   usesPointerAnchor: boolean;
   moveActions?: {
@@ -789,6 +794,12 @@ function LibraryActionMenu({
         onSelect={(event) => runAction(event, () => onAddToQueue(item.songIndex))}
       >
         <button type="button">{text.addToQueueAction}</button>
+      </DropdownMenu.Item>
+      <DropdownMenu.Item
+        asChild
+        onSelect={(event) => runAction(event, () => onOpenScoreInfo(item))}
+      >
+        <button type="button">{text.scoreInfo.title}</button>
       </DropdownMenu.Item>
       <DropdownMenu.Item
         asChild
@@ -894,6 +905,7 @@ function LibrarySongTable({
   onDeleteLocalSong,
   onExportLocalSong,
   onMoveLocalSong,
+  onLoadScoreInfo,
   onOpenActionMenu,
   onOpenCollectDialog,
   onPlaySong,
@@ -941,6 +953,7 @@ function LibrarySongTable({
   | "selectedSongIndex"
   | "isBuiltInSongLoading"
   | "isLocalSongExporting"
+  | "onLoadScoreInfo"
   | "playCountsBySongId"
   | "text"
 > & {
@@ -978,6 +991,9 @@ function LibrarySongTable({
   const [contextMenuPosition, setContextMenuPosition] = useState<{
     songId: LibrarySongId; x: number; y: number;
   } | null>(null);
+  const [scoreInfoItem, setScoreInfoItem] = useState<LibrarySongListItem | null>(
+    null,
+  );
   const handledLocateRequestIdRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -1352,6 +1368,7 @@ function LibrarySongTable({
                           onExportLocalSong={onExportLocalSong}
                           onMoveLocalSong={onMoveLocalSong}
                           onOpenCollectDialog={onOpenCollectDialog}
+                          onOpenScoreInfo={setScoreInfoItem}
                           onPlaySong={onPlaySong}
                           onPlaySongNext={onPlaySongNext}
                           onPrepareSong={onPrepareSong}
@@ -1416,6 +1433,19 @@ function LibrarySongTable({
           );
         })}
       </div>
+      {scoreInfoItem ? (
+        <ScoreInfoDialog
+          key={scoreInfoItem.librarySong.id}
+          librarySong={scoreInfoItem.librarySong}
+          loadScoreInfo={onLoadScoreInfo}
+          onClose={() => setScoreInfoItem(null)}
+          playCount={getPlayCount(
+            playCountsBySongId ?? {},
+            scoreInfoItem.librarySong.id,
+          )}
+          text={text}
+        />
+      ) : null}
       <span className="sr-only" role="status" aria-live="polite">{reordering.announcement}</span>
     </section>
   );
@@ -1449,6 +1479,7 @@ export function LibraryPanel({
   onRemoveSongsFromLiked,
   onDeletePlaylist,
   onChooseScoreFiles,
+  onLoadScoreInfo,
   onLocateSelectedSong,
   onPaginationNotice,
   onPlayAll,
@@ -1770,6 +1801,7 @@ export function LibraryPanel({
             onCloseActionMenu={() => setOpenActionMenuSongId(null)}
             onDeleteLocalSong={onDeleteLocalSong}
             onExportLocalSong={onExportLocalSong}
+            onLoadScoreInfo={onLoadScoreInfo}
             onMoveLocalSong={onMoveLocalSong}
             onOpenActionMenu={(songId) => setOpenActionMenuSongId(songId)}
             onOpenCollectDialog={(item) => {

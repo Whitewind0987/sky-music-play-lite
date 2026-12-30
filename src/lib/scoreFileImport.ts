@@ -1,4 +1,6 @@
 import type { Note, Song } from "../types/score";
+import type { ScoreSourceMetadata } from "../types/library";
+import { extractScoreSourceMetadata } from "./scoreSourceMetadata";
 import {
   isSkySheetSongCandidate,
   isLegacySkySheetSong,
@@ -20,6 +22,10 @@ import {
 const SUPPORTED_SCORE_EXTENSIONS = [".json", ".txt", ".skysheet"];
 
 export const MAX_NOTE_DURATION_MS = 60000;
+export type ParsedScoreFileSong = {
+  song: Song;
+  sourceMetadata: ScoreSourceMetadata;
+};
 
 export { ScoreFileImportError, type ScoreFileImportErrorCode };
 
@@ -40,6 +46,12 @@ export function assertScoreFileSize(sizeBytes: number) {
 }
 
 export function parseScoreFileBytes(buffer: ArrayBuffer): Song[] {
+  return parseScoreFileBytesWithMetadata(buffer).map(({ song }) => song);
+}
+
+export function parseScoreFileBytesWithMetadata(
+  buffer: ArrayBuffer,
+): ParsedScoreFileSong[] {
   assertScoreFileSize(buffer.byteLength);
   const bytes = new Uint8Array(buffer);
   let encoding = "utf-8";
@@ -48,30 +60,21 @@ export function parseScoreFileBytes(buffer: ArrayBuffer): Song[] {
   } else if (bytes[0] === 0xfe && bytes[1] === 0xff) {
     encoding = "utf-16be";
   }
-  return parseScoreFileContent(new TextDecoder(encoding).decode(bytes));
+  return parseScoreFileContentWithMetadata(new TextDecoder(encoding).decode(bytes));
 }
 
 export function parseScoreFileContent(content: string): Song[] {
-  if (content.trim().length === 0) {
-    throw new ScoreFileImportError("emptyFile");
-  }
+  return parseScoreFileContentWithMetadata(content).map(({ song }) => song);
+}
 
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(content);
-  } catch (error) {
-    throw new ScoreFileImportError("invalidJson", {
-      jsonError: error instanceof Error ? error.message : String(error),
-    });
-  }
+export function parseScoreFileContentWithMetadata(
+  content: string,
+): ParsedScoreFileSong[] {
+  const parsed = parseScoreJson(content);
 
   if (!Array.isArray(parsed)) {
-    if (isSkySheetSongCandidate(parsed)) {
-      return [parseScoreEntry(parsed, 0)];
-    }
-    if (isLegacySkySheetSong(parsed)) {
-      return [validateSong(parsed, 0)];
+    if (isSkySheetSongCandidate(parsed) || isLegacySkySheetSong(parsed)) {
+      return [parseScoreFileEntry(parsed, 0)];
     }
 
     throw new ScoreFileImportError("topLevelNotArray");
@@ -81,13 +84,10 @@ export function parseScoreFileContent(content: string): Song[] {
     throw new ScoreFileImportError("emptySongArray");
   }
 
-  return parsed.map((song, songIndex) => parseScoreEntry(song, songIndex));
+  return parsed.map((song, songIndex) => parseScoreFileEntry(song, songIndex));
 }
 
-export function parseScoreFileSongAtIndex(
-  content: string,
-  songIndex: number,
-): Song | null {
+function parseScoreJson(content: string): unknown {
   if (content.trim().length === 0) {
     throw new ScoreFileImportError("emptyFile");
   }
@@ -102,9 +102,25 @@ export function parseScoreFileSongAtIndex(
     });
   }
 
+  return parsed;
+}
+
+export function parseScoreFileSongAtIndex(
+  content: string,
+  songIndex: number,
+): Song | null {
+  return parseScoreFileSongAtIndexWithMetadata(content, songIndex)?.song ?? null;
+}
+
+export function parseScoreFileSongAtIndexWithMetadata(
+  content: string,
+  songIndex: number,
+): ParsedScoreFileSong | null {
+  const parsed = parseScoreJson(content);
+
   if (!Array.isArray(parsed)) {
     if (isSkySheetSongCandidate(parsed) || isLegacySkySheetSong(parsed)) {
-      return songIndex === 0 ? parseScoreEntry(parsed, 0) : null;
+      return songIndex === 0 ? parseScoreFileEntry(parsed, 0) : null;
     }
 
     throw new ScoreFileImportError("topLevelNotArray");
@@ -122,7 +138,17 @@ export function parseScoreFileSongAtIndex(
     return null;
   }
 
-  return parseScoreEntry(parsed[songIndex], songIndex);
+  return parseScoreFileEntry(parsed[songIndex], songIndex);
+}
+
+function parseScoreFileEntry(
+  value: unknown,
+  songIndex: number,
+): ParsedScoreFileSong {
+  return {
+    song: parseScoreEntry(value, songIndex),
+    sourceMetadata: extractScoreSourceMetadata(value),
+  };
 }
 
 function parseScoreEntry(value: unknown, songIndex: number): Song {

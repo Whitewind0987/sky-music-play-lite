@@ -42,7 +42,8 @@ function props(overrides: Partial<Props> = {}): Props {
     onCreatePlaylistWithSong: noOp, onCreatePlaylistRequest: noOp,
     onDeleteLocalSong: noOp, onExportLocalSong: noOp,
     onMoveLocalSong: noOp, onDeletePlaylist: noOp,
-    onChooseScoreFiles: noOp, onLocateSelectedSong: noOp, onPaginationNotice: noOp,
+    onChooseScoreFiles: noOp, onLoadScoreInfo: async () => ({}),
+    onLocateSelectedSong: noOp, onPaginationNotice: noOp,
     onPrepareSong: noOp, onPlaySong: noOp, onPlayAll: noOp, onPlaySongNext: noOp,
     onRemoveFromLiked: noOp, onRemoveSongFromPlaylist: noOp, onRenamePlaylist: noOp,
     multiSelect: {

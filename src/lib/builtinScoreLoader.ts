@@ -1,13 +1,32 @@
+import type { ScoreInfoDetails } from "../types/library";
 import type { Song } from "../types/score";
 import { findBuiltInScoreIndexEntry } from "./builtinScoreIndex";
 import {
-  parseScoreFileSongAtIndex,
+  parseScoreFileSongAtIndexWithMetadata,
   ScoreFileImportError,
 } from "./scoreFileImport";
+import { countLongNotes } from "./scoreSourceMetadata";
 
-const builtInScoreCache = new Map<string, Promise<Song | null>>();
+type BuiltInScoreRecord = {
+  info: ScoreInfoDetails;
+  song: Song;
+};
 
-export function loadBuiltInScoreById(scoreId: string): Promise<Song | null> {
+const builtInScoreCache = new Map<string, Promise<BuiltInScoreRecord | null>>();
+
+export async function loadBuiltInScoreById(scoreId: string): Promise<Song | null> {
+  const record = await loadBuiltInScoreRecord(scoreId);
+  return record?.song ?? null;
+}
+
+export async function loadBuiltInScoreInfoById(
+  scoreId: string,
+): Promise<ScoreInfoDetails | null> {
+  const record = await loadBuiltInScoreRecord(scoreId);
+  return record?.info ?? null;
+}
+
+function loadBuiltInScoreRecord(scoreId: string) {
   const cachedScore = builtInScoreCache.get(scoreId);
 
   if (cachedScore) {
@@ -20,8 +39,8 @@ export function loadBuiltInScoreById(scoreId: string): Promise<Song | null> {
 
   // Cache successful loads, but let transient fetch or parse failures retry.
   void loadingScore.then(
-    (song) => {
-      if (song === null && builtInScoreCache.get(scoreId) === loadingScore) {
+    (record) => {
+      if (record === null && builtInScoreCache.get(scoreId) === loadingScore) {
         builtInScoreCache.delete(scoreId);
       }
     },
@@ -35,7 +54,9 @@ export function loadBuiltInScoreById(scoreId: string): Promise<Song | null> {
   return loadingScore;
 }
 
-async function loadBuiltInScore(scoreId: string): Promise<Song | null> {
+async function loadBuiltInScore(
+  scoreId: string,
+): Promise<BuiltInScoreRecord | null> {
   const entry = await findBuiltInScoreIndexEntry(scoreId);
 
   if (entry === null) {
@@ -51,18 +72,25 @@ async function loadBuiltInScore(scoreId: string): Promise<Song | null> {
     }
 
     const raw = await response.text();
-    const song = parseScoreFileSongAtIndex(raw, entry.songIndex);
+    const parsed = parseScoreFileSongAtIndexWithMetadata(raw, entry.songIndex);
 
-    if (song === null) {
+    if (parsed === null) {
       console.warn("[built-in-scores] lazy load song index missing", {
         fileName: entry.fileName,
         id: entry.id,
         songIndex: entry.songIndex,
         title: entry.title,
       });
+      return null;
     }
 
-    return song;
+    return {
+      info: {
+        ...parsed.sourceMetadata,
+        longNoteCount: countLongNotes(parsed.song.songNotes),
+      },
+      song: parsed.song,
+    };
   } catch (error) {
     if (error instanceof ScoreFileImportError) {
       console.warn("[built-in-scores] lazy load skipped", {

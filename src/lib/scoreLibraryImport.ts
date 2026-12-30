@@ -1,11 +1,13 @@
 import type {
   LibrarySong,
   LocalLibrarySong,
+  ScoreSourceMetadata,
 } from "../types/library";
 import type { Song } from "../types/score";
 import type { ImportFailure } from "./importErrors";
 import {
   createLibrarySong as createDefaultLibrarySong,
+  createLocalSongMetadata,
   getLibrarySongFingerprint,
   getSongFingerprint,
   hasReliableDuplicateFingerprint,
@@ -13,6 +15,7 @@ import {
 
 export type ParsedImportedSong = {
   fileName: string;
+  sourceMetadata?: ScoreSourceMetadata;
   song: Song;
 };
 
@@ -50,7 +53,7 @@ export async function storeUniqueImportedSongs({
   const skippedDuplicateSongs: Song[] = [];
   const storedLibrarySongs: LocalLibrarySong[] = [];
 
-  for (const { fileName, song } of importedSongs) {
+  for (const { fileName, song, sourceMetadata } of importedSongs) {
     const fingerprint = getSongFingerprint(song);
 
     if (
@@ -61,7 +64,14 @@ export async function storeUniqueImportedSongs({
       continue;
     }
 
-    const librarySong = createLibrarySong(song);
+    const createdLibrarySong = createLibrarySong(song);
+    const librarySong =
+      sourceMetadata === undefined
+        ? createdLibrarySong
+        : {
+            ...createdLibrarySong,
+            metadata: createLocalSongMetadata(song, sourceMetadata),
+          };
 
     try {
       await saveImportedScoreSong(librarySong.id, song);

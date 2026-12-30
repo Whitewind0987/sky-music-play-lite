@@ -66,6 +66,7 @@ import { defaultUiScale, normalizeUiScale, type UiScale } from "./uiScale";
 import { sanitizeLibrarySorting } from "./librarySorting";
 import type { LibrarySortingPreferences } from "../types/librarySorting";
 import { sanitizePlayCounts } from "./playbackCounts";
+import { normalizeScoreSourceMetadata } from "./scoreSourceMetadata";
 
 const languageCodes: LanguageCode[] = ["zh-CN", "en-US"];
 const libraryCategoryIds: LibraryCategoryId[] = [
@@ -707,7 +708,7 @@ function sanitizeV3Library(
       const metadata =
         fallbackSong === null
           ? persistedMetadata
-          : createLocalSongMetadata(fallbackSong);
+          : createLocalSongMetadata(fallbackSong, persistedMetadata ?? {});
 
       if (metadata === null) {
         return nextSongs;
@@ -793,6 +794,11 @@ function sanitizeLocalSongMetadata(rawMetadata: unknown): LocalSongMetadata | nu
     return null;
   }
 
+  const sourceMetadata = normalizeScoreSourceMetadata(rawMetadata);
+  const longNoteCount = isNonnegativeInteger(rawMetadata.longNoteCount)
+    ? rawMetadata.longNoteCount
+    : undefined;
+
   return {
     bitsPerPage: rawMetadata.bitsPerPage as number,
     bpm: rawMetadata.bpm as number,
@@ -803,12 +809,14 @@ function sanitizeLocalSongMetadata(rawMetadata: unknown): LocalSongMetadata | nu
       : {}),
     isComposed: rawMetadata.isComposed,
     lastNoteTimeMs: rawMetadata.lastNoteTimeMs as number,
+    ...(longNoteCount === undefined ? {} : { longNoteCount }),
     name: rawMetadata.name,
     noteCount: rawMetadata.noteCount,
     noteGroupCount: rawMetadata.noteGroupCount,
     ...(noteGroupDelaysMs === null ? {} : { noteGroupDelaysMs }),
     ...(noteGroupMaxHoldMs === null ? {} : { noteGroupMaxHoldMs }),
     pitchLevel: rawMetadata.pitchLevel as number,
+    ...sourceMetadata,
     ...(typeof rawSustainTailMs === "number" && rawSustainTailMs > 0
       ? { sustainTailMs: rawSustainTailMs }
       : {}),

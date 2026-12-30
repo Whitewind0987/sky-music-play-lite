@@ -845,6 +845,7 @@ function App() {
           }
           onDeletePlaylist={libraryDialogs.requestDeletePlaylist}
           onChooseScoreFiles={handleChooseScoreFiles}
+          onLoadScoreInfo={scoreLibrary.handleLoadScoreInfo}
           onLocateSelectedSong={scoreLibrary.handleLocateSelectedSong}
           onPaginationNotice={showAppNotice}
           onPrepareSong={warmPlaybackPlan}

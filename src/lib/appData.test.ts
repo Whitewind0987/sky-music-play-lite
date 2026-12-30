@@ -347,6 +347,45 @@ describe("buildPersistedAppData", () => {
     );
   });
 
+  it("round-trips original source metadata without deriving it from internal formatVersion", () => {
+    const metadata = createLocalSongMetadata(createTestSong(), {
+      arranger: "Arranger",
+      author: "Author",
+      sourceFormat: "skysheet",
+      sourceVariant: "composed",
+      sourceVersion: 5,
+    });
+    const song = {
+      id: "local-source-info",
+      importedAt: 1,
+      metadata,
+      source: "local-import" as const,
+    };
+    const saved = buildMinimalPersistedAppData({ librarySongs: [song] });
+    const restored = sanitizePersistedAppData(JSON.parse(JSON.stringify(saved)));
+
+    expect(restored?.library.librarySongs[0]?.metadata).toEqual(metadata);
+    expect(metadata.formatVersion).toBe(1);
+    expect(metadata.sourceFormat).toBe("skysheet");
+    expect(metadata.longNoteCount).toBe(0);
+
+    const oldRaw = JSON.parse(JSON.stringify(saved));
+    for (const field of [
+      "arranger",
+      "author",
+      "longNoteCount",
+      "sourceFormat",
+      "sourceVariant",
+      "sourceVersion",
+    ]) {
+      delete oldRaw.library.librarySongs[0].metadata[field];
+    }
+    const oldRestored = sanitizePersistedAppData(oldRaw);
+    expect(oldRestored?.library.librarySongs[0]?.metadata.sourceFormat)
+      .toBeUndefined();
+    expect(oldRestored?.library.librarySongs[0]?.metadata.formatVersion).toBe(1);
+  });
+
   it("never serializes a file-loaded song from the runtime cache", () => {
     const loader = new ImportedScoreSongLoader();
     const loadedSong = createTestSong("Loaded From File");

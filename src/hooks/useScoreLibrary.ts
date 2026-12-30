@@ -16,7 +16,10 @@ import { supportsAdditionSort } from "../lib/librarySorting";
 import { getLibraryCategoryItems, getLibrarySongCategory, moveLocalLibrarySong, moveLocalLibrarySongs } from "../lib/libraryGroups";
 import type { LibrarySortingControls } from "../types/librarySorting";
 import type { UiText } from "../i18n/uiText";
-import { loadBuiltInScoreById } from "../lib/builtinScoreLoader";
+import {
+  loadBuiltInScoreById,
+  loadBuiltInScoreInfoById,
+} from "../lib/builtinScoreLoader";
 import { loadBuiltInLibrarySongs } from "../lib/builtinScores";
 import { formatText } from "../lib/formatText";
 import { InFlightByKey } from "../lib/inFlightByKey";
@@ -55,7 +58,7 @@ import { deleteLocalSongWithScoreFile } from "../lib/localSongDeletion";
 import {
   assertScoreFileSize,
   isSupportedScoreFileName,
-  parseScoreFileBytes,
+  parseScoreFileBytesWithMetadata,
 } from "../lib/scoreFileImport";
 import {
   storeUniqueImportedSongs,
@@ -82,6 +85,7 @@ import type {
   LocalLibrarySong,
   LocalLibraryGroup,
   MigrationFallbackSongs,
+  ScoreInfoDetails,
   UserPlaylist,
 } from "../types/library";
 import type { Song } from "../types/score";
@@ -102,6 +106,10 @@ import {
   incrementPlayCount,
   removePlayCounts,
 } from "../lib/playbackCounts";
+import {
+  countLongNotes,
+  normalizeScoreSourceMetadata,
+} from "../lib/scoreSourceMetadata";
 
 type UseScoreLibraryOptions = {
   appendLog: (entry: string) => void;
@@ -443,11 +451,12 @@ export function useScoreLibrary({
           assertScoreFileSize(file.size);
         }
 
-        const songs = parseScoreFileBytes(await file.arrayBuffer());
+        const songs = parseScoreFileBytesWithMetadata(await file.arrayBuffer());
 
         importedSongsFromFiles.push(
-          ...songs.map((song) => ({
+          ...songs.map(({ song, sourceMetadata }) => ({
             fileName: file.name,
+            sourceMetadata,
             song,
           })),
         );
@@ -741,6 +750,52 @@ export function useScoreLibrary({
       }
       return nextCounts;
     });
+  }
+
+  async function handleLoadScoreInfo(
+    songId: LibrarySongId,
+  ): Promise<ScoreInfoDetails> {
+    const librarySong = librarySongsRef.current.find(
+      (song) => song.id === songId,
+    );
+
+    if (!librarySong) {
+      return {};
+    }
+
+    if (librarySong.source === "built-in") {
+      try {
+        return (await loadBuiltInScoreInfoById(songId)) ?? {};
+      } catch {
+        return {};
+      }
+    }
+
+    const storedDetails: ScoreInfoDetails = {
+      ...normalizeScoreSourceMetadata(librarySong.metadata),
+      ...(librarySong.metadata.longNoteCount === undefined
+        ? {}
+        : { longNoteCount: librarySong.metadata.longNoteCount }),
+    };
+
+    if (storedDetails.longNoteCount !== undefined) {
+      return storedDetails;
+    }
+
+    try {
+      const loadedSong = await loadLocalImportedSong(librarySong, {
+        shouldLogFailure: false,
+      });
+
+      return loadedSong === null
+        ? storedDetails
+        : {
+            ...storedDetails,
+            longNoteCount: countLongNotes(loadedSong.songNotes),
+          };
+    } catch {
+      return storedDetails;
+    }
   }
 
   function handleAddSongsToLiked(songIds: LibrarySongId[]) {
@@ -1560,6 +1615,7 @@ export function useScoreLibrary({
     handleExportLocalSong,
     handleMoveLocalSong,
     handleMoveLocalSongs,
+    handleLoadScoreInfo,
     handlePlaybackCompleted,
     handleImportScoreFiles,
     handleLibraryCategoryChange,

@@ -283,4 +283,39 @@ describe("storeUniqueImportedSongs", () => {
       },
     ]);
   });
+
+  it("keeps original source metadata on the library record only", async () => {
+    const song = createSong({ name: "Imported SkySheet" });
+    const sourceMetadata = {
+      arranger: "Arranger",
+      author: "Author",
+      sourceFormat: "skysheet" as const,
+      sourceVariant: "composed" as const,
+      sourceVersion: 5,
+    };
+    const writes: Song[] = [];
+
+    const result = await storeUniqueImportedSongs({
+      createLibrarySong: createLibrarySongFactory(),
+      existingLibrarySongs: [],
+      importedSongs: [
+        {
+          fileName: "song.skysheet",
+          song,
+          sourceMetadata,
+        },
+      ],
+      saveImportedScoreSong: async (_songId, savedSong) => {
+        writes.push(savedSong);
+      },
+    });
+
+    expect(result.storedLibrarySongs[0]?.metadata).toMatchObject({
+      ...sourceMetadata,
+      formatVersion: 1,
+      longNoteCount: 0,
+    });
+    expect(writes[0]).toEqual(song);
+    expect(JSON.stringify(writes[0])).not.toContain("sourceVersion");
+  });
 });

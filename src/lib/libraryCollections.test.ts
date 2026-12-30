@@ -71,6 +71,7 @@ describe("createLocalSongMetadata", () => {
       formatVersion: 1,
       isComposed: true,
       lastNoteTimeMs: 500,
+      longNoteCount: 0,
       name: "Metadata",
       noteCount: 3,
       noteGroupCount: 2,
