@@ -1,46 +1,27 @@
 import type { Note, Song } from "../types/score";
 import {
+  isSkySheetSongCandidate,
+  isLegacySkySheetSong,
+  parseSkySheetSong,
+} from "./skySheetImport";
+import {
+  ScoreFileImportError,
+  type ScoreFileImportErrorCode,
+} from "./scoreFileImportError";
+import {
+  MAX_SCORE_FILE_BYTES,
+  MAX_SCORE_FILE_MIB,
+} from "./scoreImportLimits";
+import {
   decryptEncryptedSongNotes,
   SheetDecryptError,
 } from "./sheetDecrypt";
 
-const SUPPORTED_SCORE_EXTENSIONS = [".json", ".txt"];
+const SUPPORTED_SCORE_EXTENSIONS = [".json", ".txt", ".skysheet"];
 
 export const MAX_NOTE_DURATION_MS = 60000;
 
-export type ScoreFileImportErrorCode =
-  | "emptyFile"
-  | "encryptedSongNotesDecryptFailed"
-  | "decryptedSongNotesInvalid"
-  | "invalidJson"
-  | "topLevelNotArray"
-  | "emptySongArray"
-  | "songNotObject"
-  | "songFieldInvalid"
-  | "songNotesInvalid"
-  | "noteNotObject"
-  | "noteTimeInvalid"
-  | "relativeTimeInvalid"
-  | "noteKeyInvalid"
-  | "formatVersionInvalid"
-  | "noteDurationInvalid";
-
-type ScoreFileImportErrorDetails = Record<string, string | number>;
-
-export class ScoreFileImportError extends Error {
-  code: ScoreFileImportErrorCode;
-  details: ScoreFileImportErrorDetails;
-
-  constructor(
-    code: ScoreFileImportErrorCode,
-    details: ScoreFileImportErrorDetails = {},
-  ) {
-    super(code);
-    this.name = "ScoreFileImportError";
-    this.code = code;
-    this.details = details;
-  }
-}
+export { ScoreFileImportError, type ScoreFileImportErrorCode };
 
 export function isSupportedScoreFileName(fileName: string) {
   const normalizedFileName = fileName.toLowerCase();
@@ -50,7 +31,16 @@ export function isSupportedScoreFileName(fileName: string) {
   );
 }
 
+export function assertScoreFileSize(sizeBytes: number) {
+  if (sizeBytes > MAX_SCORE_FILE_BYTES) {
+    throw new ScoreFileImportError("scoreFileTooLarge", {
+      maxMiB: MAX_SCORE_FILE_MIB,
+    });
+  }
+}
+
 export function parseScoreFileBytes(buffer: ArrayBuffer): Song[] {
+  assertScoreFileSize(buffer.byteLength);
   const bytes = new Uint8Array(buffer);
   let encoding = "utf-8";
   if (bytes[0] === 0xff && bytes[1] === 0xfe) {
@@ -77,6 +67,13 @@ export function parseScoreFileContent(content: string): Song[] {
   }
 
   if (!Array.isArray(parsed)) {
+    if (isSkySheetSongCandidate(parsed)) {
+      return [parseScoreEntry(parsed, 0)];
+    }
+    if (isLegacySkySheetSong(parsed)) {
+      return [validateSong(parsed, 0)];
+    }
+
     throw new ScoreFileImportError("topLevelNotArray");
   }
 
@@ -84,7 +81,7 @@ export function parseScoreFileContent(content: string): Song[] {
     throw new ScoreFileImportError("emptySongArray");
   }
 
-  return parsed.map((song, songIndex) => validateSong(song, songIndex));
+  return parsed.map((song, songIndex) => parseScoreEntry(song, songIndex));
 }
 
 export function parseScoreFileSongAtIndex(
@@ -106,6 +103,10 @@ export function parseScoreFileSongAtIndex(
   }
 
   if (!Array.isArray(parsed)) {
+    if (isSkySheetSongCandidate(parsed) || isLegacySkySheetSong(parsed)) {
+      return songIndex === 0 ? parseScoreEntry(parsed, 0) : null;
+    }
+
     throw new ScoreFileImportError("topLevelNotArray");
   }
 
@@ -121,7 +122,13 @@ export function parseScoreFileSongAtIndex(
     return null;
   }
 
-  return validateSong(parsed[songIndex], songIndex);
+  return parseScoreEntry(parsed[songIndex], songIndex);
+}
+
+function parseScoreEntry(value: unknown, songIndex: number): Song {
+  return isSkySheetSongCandidate(value)
+    ? parseSkySheetSong(value, songIndex)
+    : validateSong(value, songIndex);
 }
 
 function validateSong(value: unknown, songIndex: number): Song {

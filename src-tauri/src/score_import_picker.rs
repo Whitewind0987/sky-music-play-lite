@@ -7,6 +7,7 @@ use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
 const LAST_DIRECTORY_FILE: &str = "score-import-directory.json";
+const MAX_SCORE_FILE_BYTES: u64 = 10 * 1024 * 1024;
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,8 +23,18 @@ fn read_selected_file(path: PathBuf) -> SelectedScoreFile {
         .to_string_lossy()
         .into_owned();
     let result = match path.extension().and_then(|ext| ext.to_str()) {
-        Some(ext) if ext.eq_ignore_ascii_case("txt") || ext.eq_ignore_ascii_case("json") => {
-            fs::read(path).map_err(|error| error.to_string())
+        Some(ext)
+            if ext.eq_ignore_ascii_case("txt")
+                || ext.eq_ignore_ascii_case("json")
+                || ext.eq_ignore_ascii_case("skysheet") =>
+        {
+            match fs::metadata(&path) {
+                Ok(metadata) if metadata.len() > MAX_SCORE_FILE_BYTES => {
+                    Err("Score file is too large.".into())
+                }
+                Ok(_) => fs::read(&path).map_err(|error| error.to_string()),
+                Err(error) => Err(error.to_string()),
+            }
         }
         _ => Err("Unsupported score file extension.".into()),
     };
@@ -76,7 +87,7 @@ pub async fn pick_score_import_files(
             .file()
             .set_parent(&window)
             .set_title(title)
-            .add_filter("JSON / TXT", &["json", "txt"]);
+            .add_filter("JSON / TXT / SkySheet", &["json", "txt", "skysheet"]);
         if let Some(directory) = state_path
             .as_deref()
             .and_then(read_last_directory)
@@ -128,6 +139,29 @@ mod tests {
         assert_eq!(read_last_directory(&state), Some(second.clone()));
         fs::remove_dir(second).unwrap();
         assert_eq!(read_last_directory(&state), None);
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reads_skysheet_files_and_rejects_unsupported_extensions() {
+        let root =
+            std::env::temp_dir().join(format!("sky-import-picker-ext-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let sheet_path = root.join("song.skysheet");
+        fs::write(&sheet_path, b"[{\"name\":\"sheet\"}]").unwrap();
+
+        let selected = read_selected_file(sheet_path);
+
+        assert_eq!(selected.file_name, "song.skysheet");
+        assert_eq!(selected.result.unwrap(), b"[{\"name\":\"sheet\"}]".to_vec());
+        assert!(read_selected_file(root.join("song.mid")).result.is_err());
+
+        let oversized_path = root.join("too-large.skysheet");
+        let oversized = fs::File::create(&oversized_path).unwrap();
+        oversized.set_len(MAX_SCORE_FILE_BYTES + 1).unwrap();
+        drop(oversized);
+        assert!(read_selected_file(oversized_path).result.is_err());
 
         fs::remove_dir_all(root).unwrap();
     }

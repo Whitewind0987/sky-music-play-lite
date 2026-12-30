@@ -59,4 +59,21 @@ describe("calculateScoreTiming", () => {
     expect(timing.totalMs).toBe(500);
     expect(timing.finishMs).toBe(800);
   });
+
+  it("handles 150000 timing groups without spreading them into Math.max", () => {
+    const noteCount = 150_000;
+    const notes = Array.from({ length: noteCount }, (_, index) => ({
+      key: "Key0",
+      time: index * 10,
+    }));
+    const timing = calculateScoreTiming(notes, {
+      noteIntervalDelayMs: 0,
+      playbackSpeed: 1,
+    });
+    const lastStartMs = (noteCount - 1) * 10;
+
+    expect(timing.groups).toHaveLength(noteCount);
+    expect(timing.totalMs).toBe(lastStartMs);
+    expect(timing.finishMs).toBe(lastStartMs + 300);
+  });
 });

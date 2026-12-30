@@ -78,7 +78,7 @@ export function ScoreInput({
       <label className="file-import-control">
         <span>{text.importLabel}</span>
         <input
-          accept=".json,.txt"
+          accept=".json,.txt,.skysheet"
           multiple
           type="file"
           onChange={(event) => {

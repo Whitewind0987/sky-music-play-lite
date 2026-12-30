@@ -1,5 +1,5 @@
 import type { UiText } from "../i18n/uiText";
-import { ScoreFileImportError } from "./scoreFileImport";
+import { ScoreFileImportError } from "./scoreFileImportError";
 import { formatText } from "./formatText";
 
 export type ImportFailure = {
