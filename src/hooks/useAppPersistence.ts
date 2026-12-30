@@ -560,6 +560,25 @@ export function useAppPersistence({
     };
   }, []);
 
+  function persistScheduledAppData() {
+    savedLibraryOrderRevisionRef.current = libraryOrderRevision;
+    const appData = buildCurrentPersistedAppData();
+    const appDataSnapshot = JSON.stringify(appData);
+
+    if (explicitlySavedAppDataSnapshotRef.current === appDataSnapshot) {
+      explicitlySavedAppDataSnapshotRef.current = null;
+      return Promise.resolve();
+    }
+
+    return saveAppData(appData).catch((error) => {
+      appendLog(
+        formatText(text.appDataSaveFailed, {
+          error: String(error),
+        }),
+      );
+    });
+  }
+
   useEffect(() => {
     if (
       !canScheduleNormalAppDataPersistence({
@@ -576,22 +595,8 @@ export function useAppPersistence({
     }
 
     saveTimerRef.current = window.setTimeout(() => {
-      savedLibraryOrderRevisionRef.current = libraryOrderRevision;
-      const appData = buildCurrentPersistedAppData();
-      const appDataSnapshot = JSON.stringify(appData);
-
-      if (explicitlySavedAppDataSnapshotRef.current === appDataSnapshot) {
-        explicitlySavedAppDataSnapshotRef.current = null;
-        return;
-      }
-
-      void saveAppData(appData).catch((error) => {
-        appendLog(
-          formatText(text.appDataSaveFailed, {
-            error: String(error),
-          }),
-        );
-      });
+      saveTimerRef.current = null;
+      void persistScheduledAppData();
     }, getLibraryOrderSaveDelay(libraryOrderRevision, savedLibraryOrderRevisionRef.current));
 
     return () => {
@@ -638,6 +643,15 @@ export function useAppPersistence({
   return {
     hasLoadedAppData,
     isImportedScoreReconciliationInProgress,
+    async flushPendingAppDataSave() {
+      if (saveTimerRef.current === null) {
+        return;
+      }
+
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+      await persistScheduledAppData();
+    },
     async saveConfirmBeforeExitPreference(nextConfirmBeforeExit: boolean) {
       if (
         !hasLoadedAppData ||
