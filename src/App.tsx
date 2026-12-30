@@ -696,6 +696,9 @@ function App() {
   }
 
   async function requestAppShutdown() {
+    // Flush the debounced app-data write so the last change is not lost on exit.
+    await appPersistence.flushPendingAppDataSave();
+
     const result = await runForceCloseAction(
       isClosingAfterConfirmRef,
       forceCloseApp,
