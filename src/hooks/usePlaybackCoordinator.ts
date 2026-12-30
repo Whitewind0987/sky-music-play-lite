@@ -667,9 +667,9 @@ export function usePlaybackCoordinator({
       songIds: buildPlaybackOrderFromVisibleItems(
         scoreLibrary.visibleLibraryItems,
         item.librarySong.id,
-        { usesSearch: scoreLibrary.hasSearchQuery },
+        { usesSearch: scoreLibrary.hasDeferredSearchQuery },
       ),
-      usesSearch: scoreLibrary.hasSearchQuery,
+      usesSearch: scoreLibrary.hasDeferredSearchQuery,
     };
   }
 

@@ -324,6 +324,9 @@ export function useScoreLibrary({
     ),
   };
   const hasSearchQuery = searchQuery.trim().length > 0;
+  // The visible list is filtered by the deferred query, so playback context must
+  // use the same value instead of the immediate one.
+  const hasDeferredSearchQuery = deferredSearchQuery.trim().length > 0;
   const validCollectionSongIds = useMemo(
     () => librarySongs.map((librarySong) => librarySong.id),
     [librarySongs],
@@ -1525,6 +1528,7 @@ export function useScoreLibrary({
     reportUpgradeSourceLoadFailure,
     getIsScoreUpgradeInProgress,
     builtInPagination,
+    hasDeferredSearchQuery,
     hasSearchQuery,
     hasLoadedBuiltInSongs,
     importError,
