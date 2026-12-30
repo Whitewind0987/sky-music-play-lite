@@ -140,10 +140,12 @@ function calculateGroupedScoreTiming(
   });
   const lastAdjustedStartMs =
     timingGroups[timingGroups.length - 1]?.adjustedStartMs ?? 0;
-  const totalMs = Math.max(
-    lastAdjustedStartMs,
-    ...timingGroups.map((group) => group.explicitHoldEndMs),
-  );
+  let totalMs = lastAdjustedStartMs;
+  for (const group of timingGroups) {
+    if (group.explicitHoldEndMs > totalMs) {
+      totalMs = group.explicitHoldEndMs;
+    }
+  }
   const finishMs = Math.max(
     totalMs,
     lastAdjustedStartMs + NOTE_HIGHLIGHT_MS / playbackSpeed,

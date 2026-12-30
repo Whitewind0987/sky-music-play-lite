@@ -7,6 +7,7 @@ use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 
 const LAST_DIRECTORY_FILE: &str = "score-import-directory.json";
+const MAX_SCORE_FILE_BYTES: u64 = 10 * 1024 * 1024;
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,7 +28,13 @@ fn read_selected_file(path: PathBuf) -> SelectedScoreFile {
                 || ext.eq_ignore_ascii_case("json")
                 || ext.eq_ignore_ascii_case("skysheet") =>
         {
-            fs::read(path).map_err(|error| error.to_string())
+            match fs::metadata(&path) {
+                Ok(metadata) if metadata.len() > MAX_SCORE_FILE_BYTES => {
+                    Err("Score file is too large.".into())
+                }
+                Ok(_) => fs::read(&path).map_err(|error| error.to_string()),
+                Err(error) => Err(error.to_string()),
+            }
         }
         _ => Err("Unsupported score file extension.".into()),
     };
@@ -149,6 +156,12 @@ mod tests {
         assert_eq!(selected.file_name, "song.skysheet");
         assert_eq!(selected.result.unwrap(), b"[{\"name\":\"sheet\"}]".to_vec());
         assert!(read_selected_file(root.join("song.mid")).result.is_err());
+
+        let oversized_path = root.join("too-large.skysheet");
+        let oversized = fs::File::create(&oversized_path).unwrap();
+        oversized.set_len(MAX_SCORE_FILE_BYTES + 1).unwrap();
+        drop(oversized);
+        assert!(read_selected_file(oversized_path).result.is_err());
 
         fs::remove_dir_all(root).unwrap();
     }

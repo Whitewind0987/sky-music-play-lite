@@ -3,27 +3,63 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  parseScoreFileSongAtIndex,
   parseScoreFileBytes,
   parseScoreFileContent,
   ScoreFileImportError,
   type ScoreFileImportErrorCode,
 } from "./scoreFileImport";
+import {
+  MAX_SCORE_FILE_BYTES,
+  MAX_SKY_SHEET_BPM,
+  MAX_SKY_SHEET_COLUMNS,
+  MAX_SKY_SHEET_TIME_MS,
+  MAX_SKY_SHEET_TRACKS,
+} from "./scoreImportLimits";
 import { parseSkySheetSong } from "./skySheetImport";
 
-function expectSkySheetError(
-  value: unknown,
+function expectImportError(
+  run: () => unknown,
   code: ScoreFileImportErrorCode,
 ) {
   let caught: unknown;
 
   try {
-    parseSkySheetSong(value);
+    run();
   } catch (error) {
     caught = error;
   }
 
   expect(caught).toBeInstanceOf(ScoreFileImportError);
   expect((caught as ScoreFileImportError).code).toBe(code);
+}
+
+function expectSkySheetError(
+  value: unknown,
+  code: ScoreFileImportErrorCode,
+) {
+  expectImportError(() => parseSkySheetSong(value), code);
+}
+
+function createLegacyHybridSong() {
+  return {
+    name: "Legacy hybrid",
+    type: "composed",
+    version: 3,
+    bpm: 330,
+    pitch: "C",
+    data: { appName: "Sky", isComposedVersion: true },
+    instruments: [{ name: "Piano", pitch: "" }],
+    columns: [
+      [0, [[0, "1"]]],
+      [0, []],
+      [0, [[2, "1"]]],
+    ],
+    songNotes: [
+      { key: "1Key0", time: 100 },
+      { key: "1Key2", time: 462 },
+    ],
+  };
 }
 
 function createV5ComposedSong(overrides: Record<string, unknown> = {}) {
@@ -70,16 +106,16 @@ function createV4RecordedSong(overrides: Record<string, unknown> = {}) {
       {
         instrument: { name: "Piano", pitch: "" },
         notes: [
-          [60, 250],
-          [64, 500, 1250],
-          [62, 750],
+          [62, 250],
+          [66, 500, 1250],
+          [64, 750],
         ],
       },
       {
         instrument: { name: "GrandPiano", pitch: "" },
         notes: [
-          [60, 250, 3000],
-          [67, 500],
+          [62, 250, 3000],
+          [69, 500],
         ],
       },
     ],
@@ -157,7 +193,7 @@ describe("SkySheet recorded tracks", () => {
 });
 
 describe("SkySheet version-specific pitch semantics", () => {
-  it("converts v3/v4 nominal ids through the effective basepoint and keeps v5 ids absolute", () => {
+  it("restores 15-key positions from nominal ids and the effective basepoint", () => {
     const v4Composed = parseSkySheetSong({
       name: "v4 nominal",
       type: "composed",
@@ -192,12 +228,84 @@ describe("SkySheet version-specific pitch semantics", () => {
     });
     const v5Composed = parseSkySheetSong(createV5ComposedSong());
 
-    expect(v4Composed.songNotes).toEqual([{ key: "Key1", time: 100 }]);
+    expect(v4Composed.songNotes).toEqual([{ key: "Key0", time: 100 }]);
     expect(v3Recorded.songNotes).toEqual([
-      { key: "Key1", time: 100 },
-      { key: "Key2", time: 200 },
+      { key: "Key0", time: 100 },
+      { key: "Key1", time: 200 },
     ]);
     expect(v5Composed.songNotes[0]).toEqual({ key: "Key0", time: 100 });
+  });
+
+  it("maps a D-key F# back to Key2 and applies per-track basepoints independently", () => {
+    const song = parseSkySheetSong({
+      name: "D key and track basepoint",
+      type: "composed",
+      version: 5,
+      bpm: 120,
+      pitch: "D",
+      data: { appName: "Sky", isComposedVersion: true },
+      columnTempos: [0, 0],
+      tracks: [
+        {
+          instrument: { name: "Piano", pitch: "" },
+          notes: [
+            [0, 66],
+            [1, 62],
+          ],
+        },
+        {
+          instrument: { name: "Piano", pitch: "E" },
+          notes: [[0, 66]],
+        },
+      ],
+    });
+
+    expect(song.songNotes).toEqual([
+      { key: "Key1", time: 100 },
+      { key: "Key2", time: 100 },
+      { key: "Key0", time: 600 },
+    ]);
+  });
+
+  it("uses instrument sounding ranges and rejects unplayable or out-of-layout notes", () => {
+    const bells = parseSkySheetSong(
+      createV5ComposedSong({
+        columnTempos: [0],
+        tracks: [
+          {
+            instrument: { name: "Bells", pitch: "" },
+            notes: [[0, 67]],
+          },
+        ],
+      }),
+    );
+
+    expect(bells.songNotes).toEqual([{ key: "Key4", time: 100 }]);
+    expectSkySheetError(
+      createV5ComposedSong({
+        columnTempos: [0],
+        tracks: [
+          {
+            instrument: { name: "Bells", pitch: "" },
+            notes: [[0, 64]],
+          },
+        ],
+      }),
+      "skysheetNoteUnmappable",
+    );
+    expectSkySheetError(
+      createV5ComposedSong({
+        pitch: "C",
+        columnTempos: [0],
+        tracks: [
+          {
+            instrument: { name: "Contrabass", pitch: "" },
+            notes: [[0, 62]],
+          },
+        ],
+      }),
+      "skysheetNoteUnmappable",
+    );
   });
 });
 
@@ -229,8 +337,7 @@ describe("SkySheet legacy columns", () => {
       songNotes: [
         { key: "Key0", time: 100 },
         { key: "Key0", time: 600 },
-        { key: "Key1", time: 600 },
-        { key: "Key5", time: 1350 },
+        { key: "Key4", time: 1350 },
       ],
     });
   });
@@ -244,15 +351,15 @@ describe("SkySheet legacy columns", () => {
       data: { appName: "Sky", isComposedVersion: true },
       instruments: [
         { name: "Piano", pitch: "" },
-        { name: "Piano", pitch: "D" },
+        { name: "Bells", pitch: "" },
       ],
-      columns: [[0, [[0, "01"]]]],
+      columns: [[0, [[2, "01"]]]],
     };
     const v1 = parseSkySheetSong({ ...base, version: 1 });
     const v3 = parseSkySheetSong({ ...base, version: 3 });
 
-    expect(v1.songNotes).toEqual([{ key: "Key1", time: 100 }]);
-    expect(v3.songNotes).toEqual([{ key: "Key0", time: 100 }]);
+    expect(v1.songNotes).toEqual([{ key: "Key4", time: 100 }]);
+    expect(v3.songNotes).toEqual([{ key: "Key2", time: 100 }]);
   });
 });
 
@@ -311,6 +418,50 @@ describe("SkySheet content detection and encoding", () => {
     expect(minimalV5.songNotes).toEqual([{ key: "Key0", time: 100 }]);
   });
 
+  it("keeps legacy hybrid songNotes timing while new hybrid files use native tracks", () => {
+    const legacyContent = JSON.stringify([createLegacyHybridSong()]);
+    const [legacy] = parseScoreFileContent(legacyContent);
+
+    expect(legacy.songNotes).toEqual([
+      { key: "1Key0", time: 100 },
+      { key: "1Key2", time: 462 },
+    ]);
+    expect(legacy.formatVersion).toBeUndefined();
+    expect(parseScoreFileSongAtIndex(legacyContent, 0)).toEqual(legacy);
+
+    const nativeContent = JSON.stringify([
+      createV5ComposedSong({
+        songNotes: [{ key: "1Key0", time: 1 }],
+      }),
+    ]);
+    const [native] = parseScoreFileContent(nativeContent);
+
+    expect(native.songNotes[0]).toEqual({ key: "Key0", time: 100 });
+    expect(native.songNotes[1]).toEqual({
+      key: "Key2",
+      time: 850,
+      duration: 625,
+    });
+    expect(native.songNotes[native.songNotes.length - 1]?.time).toBe(1975);
+    expect(parseScoreFileSongAtIndex(nativeContent, 0)).toEqual(native);
+  });
+
+  it("returns the same song through normal and indexed import entry points", () => {
+    const legacy = createLegacyHybridSong();
+    const native = createV5ComposedSong({
+      songNotes: [{ key: "1Key0", time: 999 }],
+    });
+    const content = JSON.stringify([legacy, native]);
+    const normal = parseScoreFileContent(content);
+
+    expect(parseScoreFileSongAtIndex(content, 0)).toEqual(normal[0]);
+    expect(parseScoreFileSongAtIndex(content, 1)).toEqual(normal[1]);
+    expect(parseScoreFileSongAtIndex(JSON.stringify(native), 0)).toEqual(
+      parseScoreFileContent(JSON.stringify(native))[0],
+    );
+    expect(parseScoreFileSongAtIndex(JSON.stringify(native), 1)).toBeNull();
+  });
+
   it("reads a Nightly sheet saved as UTF-16 with a byte-order mark", () => {
     const name = "编码测试 SkySheet";
     const json = JSON.stringify([createV5ComposedSong({ name })]);
@@ -323,6 +474,105 @@ describe("SkySheet content detection and encoding", () => {
     }
 
     expect(parseScoreFileBytes(buffer)).toMatchObject([{ name }]);
+  });
+});
+
+describe("SkySheet muted tracks", () => {
+  it("skips explicitly muted tracks in current and legacy formats", () => {
+    const current = parseSkySheetSong(
+      createV5ComposedSong({
+        columnTempos: [0, 0],
+        tracks: [
+          {
+            instrument: { muted: true, name: "Piano", pitch: "" },
+            notes: [
+              [0, 60],
+              [1, 62],
+            ],
+          },
+          {
+            instrument: { muted: false, name: "Piano", pitch: "" },
+            notes: [[0, 64]],
+          },
+        ],
+      }),
+    );
+    const legacy = parseSkySheetSong({
+      name: "Legacy muted track",
+      type: "composed",
+      version: 3,
+      bpm: 120,
+      pitch: "C",
+      data: { appName: "Sky", isComposedVersion: true },
+      instruments: [
+        { muted: true, name: "Bells", pitch: "" },
+        { muted: false, name: "Piano", pitch: "" },
+      ],
+      columns: [[0, [[2, "3"]]]],
+    });
+
+    expect(current.songNotes).toEqual([{ key: "Key2", time: 100 }]);
+    expect(legacy.songNotes).toEqual([{ key: "Key2", time: 100 }]);
+  });
+});
+
+describe("SkySheet input limits", () => {
+  it("rejects files larger than 10 MiB", () => {
+    expectImportError(
+      () => parseScoreFileBytes(new ArrayBuffer(MAX_SCORE_FILE_BYTES + 1)),
+      "scoreFileTooLarge",
+    );
+  });
+
+  it("rejects excessive tracks, columns, notes, BPM, and time values", () => {
+    expectSkySheetError(
+      createV5ComposedSong({
+        columnTempos: [0],
+        tracks: Array.from({ length: MAX_SKY_SHEET_TRACKS + 1 }, () => ({
+          instrument: { name: "Piano", pitch: "" },
+          notes: [],
+        })),
+      }),
+      "skysheetTooManyTracks",
+    );
+    expectSkySheetError(
+      createV5ComposedSong({
+        bpm: MAX_SKY_SHEET_BPM,
+        columnTempos: Array.from({ length: MAX_SKY_SHEET_COLUMNS + 1 }, () => 0),
+        tracks: [],
+      }),
+      "skysheetTooManyColumns",
+    );
+    expectSkySheetError(
+      createV4RecordedSong({
+        tracks: [
+          {
+            instrument: { name: "Piano", pitch: "" },
+            notes: Array.from({ length: 150_000 }, (_, index) => [
+              62,
+              index * 10,
+            ]),
+          },
+        ],
+      }),
+      "skysheetTooManyNotes",
+    );
+    expectSkySheetError(
+      createV5ComposedSong({ bpm: MAX_SKY_SHEET_BPM + 1 }),
+      "skysheetBpmOutOfRange",
+    );
+    expectSkySheetError(
+      createV4RecordedSong({
+        pitch: "C",
+        tracks: [
+          {
+            instrument: { name: "Piano", pitch: "" },
+            notes: [[60, MAX_SKY_SHEET_TIME_MS + 1]],
+          },
+        ],
+      }),
+      "skysheetTimeOutOfRange",
+    );
   });
 });
 
@@ -357,7 +607,7 @@ describe("SkySheet validation and boundaries", () => {
         tracks: [
           {
             instrument: { name: "Piano", pitch: "" },
-            notes: [[85, 100]],
+            notes: [[84, 100]],
           },
         ],
       }),
@@ -368,7 +618,7 @@ describe("SkySheet validation and boundaries", () => {
   it("rejects invalid BPM, tempo changer, span, layer, and track data", () => {
     expectSkySheetError(
       createV5ComposedSong({ bpm: 0 }),
-      "skysheetFieldInvalid",
+      "skysheetBpmOutOfRange",
     );
     expectSkySheetError(
       createV5ComposedSong({ columnTempos: [0, 4] }),
@@ -426,8 +676,8 @@ describe("SkySheet validation and boundaries", () => {
           {
             instrument: { name: "Piano", pitch: "" },
             notes: [
-              [60, 100, 60000],
-              [62, 200, 0],
+              [62, 100, 60000],
+              [64, 200, 0],
             ],
           },
         ],
@@ -444,7 +694,7 @@ describe("SkySheet validation and boundaries", () => {
         tracks: [
           {
             instrument: { name: "Piano", pitch: "" },
-            notes: [[60, 100, 60001]],
+            notes: [[62, 100, 60001]],
           },
         ],
       }),

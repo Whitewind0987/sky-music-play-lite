@@ -432,6 +432,18 @@ export const uiText = {
           "旧版 SkySheet 曲谱“{songName}”的乐器“{instrumentName}”无法在当前 15 键模式下无损映射。",
         skysheetNoteDurationUnsupported:
           "SkySheet 曲谱“{songName}”中的音符时长 {durationMs} ms 超过 60000 ms 上限，无法无损导入。",
+        scoreFileTooLarge:
+          "曲谱文件过大，最大支持 {maxMiB} MB。",
+        skysheetTooManyTracks:
+          "SkySheet 曲谱的轨道数超过上限（最多 {maxTracks} 条）。",
+        skysheetTooManyNotes:
+          "SkySheet 曲谱的音符总数超过上限（最多 {maxNotes} 个）。",
+        skysheetTooManyColumns:
+          "SkySheet 曲谱的列数超过上限（最多 {maxColumns} 列）。",
+        skysheetBpmOutOfRange:
+          "SkySheet 曲谱的 BPM {bpm} 超出允许范围（{minBpm}–{maxBpm}）。",
+        skysheetTimeOutOfRange:
+          "SkySheet 曲谱的时间 {timeMs} ms 超出允许范围（0–{maxTimeMs} ms）。",
       },
     },
     playbackScorePreview: {
@@ -1325,6 +1337,18 @@ export const uiText = {
           'Legacy SkySheet song "{songName}" uses instrument "{instrumentName}", which cannot be mapped losslessly to the 15-key layout.',
         skysheetNoteDurationUnsupported:
           'A note in SkySheet song "{songName}" lasts {durationMs} ms, exceeding the 60000 ms limit, so it cannot be imported losslessly.',
+        scoreFileTooLarge:
+          "Score file is too large. The maximum supported size is {maxMiB} MB.",
+        skysheetTooManyTracks:
+          "SkySheet song has too many tracks (maximum {maxTracks}).",
+        skysheetTooManyNotes:
+          "SkySheet song has too many notes (maximum {maxNotes}).",
+        skysheetTooManyColumns:
+          "SkySheet song has too many columns (maximum {maxColumns}).",
+        skysheetBpmOutOfRange:
+          "SkySheet song BPM {bpm} is outside the supported range ({minBpm}–{maxBpm}).",
+        skysheetTimeOutOfRange:
+          "SkySheet song time {timeMs} ms is outside the supported range (0–{maxTimeMs} ms).",
       },
     },
     playbackScorePreview: {

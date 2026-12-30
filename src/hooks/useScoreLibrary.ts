@@ -53,6 +53,7 @@ import {
 } from "../lib/missingScorePlaybackSync";
 import { deleteLocalSongWithScoreFile } from "../lib/localSongDeletion";
 import {
+  assertScoreFileSize,
   isSupportedScoreFileName,
   parseScoreFileBytes,
 } from "../lib/scoreFileImport";
@@ -424,6 +425,9 @@ export function useScoreLibrary({
       try {
         if (!isSupportedScoreFileName(file.name)) {
           throw new Error(text.score.unsupportedFile);
+        }
+        if (file.size !== undefined) {
+          assertScoreFileSize(file.size);
         }
 
         const songs = parseScoreFileBytes(await file.arrayBuffer());

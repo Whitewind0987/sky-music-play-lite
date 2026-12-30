@@ -27,7 +27,13 @@ export type ScoreFileImportErrorCode =
   | "skysheetLayerInvalid"
   | "skysheetNoteUnmappable"
   | "skysheetInstrumentUnsupported"
-  | "skysheetNoteDurationUnsupported";
+  | "skysheetNoteDurationUnsupported"
+  | "scoreFileTooLarge"
+  | "skysheetTooManyTracks"
+  | "skysheetTooManyNotes"
+  | "skysheetTooManyColumns"
+  | "skysheetBpmOutOfRange"
+  | "skysheetTimeOutOfRange";
 
 export type ScoreFileImportErrorDetails = Record<string, string | number>;
 

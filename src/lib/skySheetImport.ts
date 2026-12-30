@@ -4,6 +4,14 @@
 import type { Note, Song } from "../types/score";
 import { ScoreFileImportError } from "./scoreFileImportError";
 import { MAX_EXPLICIT_NOTE_DURATION_MS } from "./scoreTiming";
+import {
+  MAX_SKY_SHEET_BPM,
+  MAX_SKY_SHEET_COLUMNS,
+  MAX_SKY_SHEET_NOTES,
+  MAX_SKY_SHEET_TIME_MS,
+  MAX_SKY_SHEET_TRACKS,
+  MIN_SKY_SHEET_BPM,
+} from "./scoreImportLimits";
 
 const SKY_PITCHES = [
   "C",
@@ -210,12 +218,17 @@ INSTRUMENT_PITCH_MODELS.set("SFX_Dance", {
 });
 
 type TrackInstrument = {
+  muted: boolean;
   name: string;
   pitch: string;
 };
 
 export function isSkySheetSongCandidate(value: unknown): boolean {
   if (!isRecord(value)) {
+    return false;
+  }
+
+  if (isLegacyHybridWithSongNotes(value)) {
     return false;
   }
 
@@ -238,6 +251,56 @@ export function isSkySheetSongCandidate(value: unknown): boolean {
     "version" in value &&
     (Array.isArray(value.notes) || Array.isArray(value.songNotes))
   );
+}
+
+function isLegacyHybridWithSongNotes(
+  value: Record<string, unknown>,
+): boolean {
+  if (
+    !Array.isArray(value.songNotes) ||
+    "tracks" in value ||
+    "columnTempos" in value
+  ) {
+    return false;
+  }
+
+  if (
+    value.version !== undefined &&
+    (typeof value.version !== "number" ||
+      !Number.isInteger(value.version) ||
+      value.version < 1)
+  ) {
+    return false;
+  }
+
+  const version = value.version === undefined ? 1 : value.version;
+  let songType: string | undefined;
+
+  if (typeof value.type === "string") {
+    songType = value.type;
+  } else if (isRecord(value.data)) {
+    if (value.data.isComposedVersion === true) {
+      songType = "composed";
+    } else if (value.data.isComposedVersion === false) {
+      songType = "recorded";
+    }
+  }
+
+  if (songType === undefined && Array.isArray(value.columns)) {
+    songType = "composed";
+  } else if (songType === undefined && Array.isArray(value.notes)) {
+    songType = "recorded";
+  }
+
+  if (songType === "composed") {
+    return version <= 3;
+  }
+
+  if (songType === "recorded") {
+    return version <= 2;
+  }
+
+  return value.version === undefined;
 }
 
 export function parseSkySheetSong(value: unknown, songIndex = 0): Song {
@@ -310,6 +373,7 @@ function parseComposedTracks(
   const columnDurations = readColumnTempoChangers(value.columnTempos, songName);
   const columnStarts = buildComposedColumnStarts(columnDurations, bpm, songName);
   const tracks = readArrayField(value.tracks, "tracks", songName);
+  validateTrackList(tracks, songName);
   const notes: Note[] = [];
 
   tracks.forEach((rawTrack, trackIndex) => {
@@ -326,6 +390,10 @@ function parseComposedTracks(
 
     if (!Array.isArray(trackNotes)) {
       throw trackInvalid(songName, trackIndex);
+    }
+
+    if (instrument.muted) {
+      return;
     }
 
     trackNotes.forEach((rawNote, noteIndex) => {
@@ -364,16 +432,14 @@ function parseComposedTracks(
         version === 4
           ? nominalToAbsoluteNote(instrument, pitch, rawId, songName)
           : rawId;
-      const keyIndex = getCanonicalKeyIndex(noteNumber);
-
-      if (keyIndex === -1) {
-        throw noteUnmappable(
-          songName,
-          trackIndex,
-          noteIndex,
-          String(noteNumber),
-        );
-      }
+      const keyIndex = getMappedSkyKeyIndex(
+        instrument,
+        pitch,
+        noteNumber,
+        songName,
+        trackIndex,
+        noteIndex,
+      );
 
       const time = Math.round(columnStarts[rawColumn]);
       const duration =
@@ -405,10 +471,14 @@ function parseLegacyComposedColumns(
   songName: string,
 ): Note[] {
   const columns = readArrayField(value.columns, "columns", songName);
+  if (columns.length > MAX_SKY_SHEET_COLUMNS) {
+    throw tooManyColumns();
+  }
   const instruments = readInstruments(value.instruments, songName);
   const notes: Note[] = [];
   const msPerBeat = 60000 / bpm;
   let exactTime = 100;
+  let mappedNoteCount = 0;
 
   columns.forEach((rawColumn, columnIndex) => {
     if (!Array.isArray(rawColumn) || rawColumn.length !== 2) {
@@ -461,11 +531,20 @@ function parseLegacyComposedColumns(
           continue;
         }
 
+        mappedNoteCount += 1;
+        if (mappedNoteCount > MAX_SKY_SHEET_NOTES) {
+          throw tooManyNotes();
+        }
+
         const instrument = getLegacyTrackInstrument(
           instruments,
           trackIndex,
           songName,
         );
+        if (instrument.muted) {
+          continue;
+        }
+
         const noteNumber = decodeLegacyNote(
           instrument,
           pitch,
@@ -474,16 +553,14 @@ function parseLegacyComposedColumns(
           trackIndex,
           noteIndex,
         );
-        const keyIndex = getCanonicalKeyIndex(noteNumber);
-
-        if (keyIndex === -1) {
-          throw noteUnmappable(
-            songName,
-            trackIndex,
-            noteIndex,
-            String(noteNumber),
-          );
-        }
+        const keyIndex = getMappedSkyKeyIndex(
+          instrument,
+          pitch,
+          noteNumber,
+          songName,
+          trackIndex,
+          noteIndex,
+        );
 
         notes.push({
           key: `Key${keyIndex}`,
@@ -494,6 +571,7 @@ function parseLegacyComposedColumns(
 
     exactTime += msPerBeat * tempoChanger;
     ensureFiniteTime(exactTime, songName);
+    ensureTimeWithinLimit(exactTime);
   });
 
   return notes;
@@ -519,6 +597,7 @@ function parseRecordedTracks(
   songName: string,
 ): Note[] {
   const tracks = readArrayField(value.tracks, "tracks", songName);
+  validateTrackList(tracks, songName);
   const notes: Note[] = [];
 
   tracks.forEach((rawTrack, trackIndex) => {
@@ -535,6 +614,10 @@ function parseRecordedTracks(
 
     if (!Array.isArray(trackNotes)) {
       throw trackInvalid(songName, trackIndex);
+    }
+
+    if (instrument.muted) {
+      return;
     }
 
     trackNotes.forEach((rawNote, noteIndex) => {
@@ -581,16 +664,14 @@ function parseRecordedTracks(
         version === 3
           ? nominalToAbsoluteNote(instrument, pitch, rawId, songName)
           : rawId;
-      const keyIndex = getCanonicalKeyIndex(noteNumber);
-
-      if (keyIndex === -1) {
-        throw noteUnmappable(
-          songName,
-          trackIndex,
-          noteIndex,
-          String(noteNumber),
-        );
-      }
+      const keyIndex = getMappedSkyKeyIndex(
+        instrument,
+        pitch,
+        noteNumber,
+        songName,
+        trackIndex,
+        noteIndex,
+      );
 
       notes.push(
         createMappedNote(
@@ -615,8 +696,12 @@ function parseLegacyRecordedNotes(
   songName: string,
 ): Note[] {
   const rawNotes = readArrayField(value.notes, "notes", songName);
+  if (rawNotes.length > MAX_SKY_SHEET_NOTES) {
+    throw tooManyNotes();
+  }
   const instruments = readInstruments(value.instruments, songName);
   const notes: Note[] = [];
+  let mappedNoteCount = 0;
 
   rawNotes.forEach((rawNote, noteIndex) => {
     const minimumLength = version === 2 ? 3 : 2;
@@ -634,6 +719,8 @@ function parseLegacyRecordedNotes(
     ) {
       throw noteInvalid(songName, 0, noteIndex);
     }
+
+    ensureTimeWithinLimit(rawNote[1]);
 
     const rawLayer =
       version === 1
@@ -661,11 +748,20 @@ function parseLegacyRecordedNotes(
         continue;
       }
 
+      mappedNoteCount += 1;
+      if (mappedNoteCount > MAX_SKY_SHEET_NOTES) {
+        throw tooManyNotes();
+      }
+
       const instrument = getLegacyTrackInstrument(
         instruments,
         trackIndex,
         songName,
       );
+      if (instrument.muted) {
+        continue;
+      }
+
       const noteNumber = decodeLegacyNote(
         instrument,
         pitch,
@@ -674,16 +770,14 @@ function parseLegacyRecordedNotes(
         trackIndex,
         noteIndex,
       );
-      const keyIndex = getCanonicalKeyIndex(noteNumber);
-
-      if (keyIndex === -1) {
-        throw noteUnmappable(
-          songName,
-          trackIndex,
-          noteIndex,
-          String(noteNumber),
-        );
-      }
+      const keyIndex = getMappedSkyKeyIndex(
+        instrument,
+        pitch,
+        noteNumber,
+        songName,
+        trackIndex,
+        noteIndex,
+      );
 
       notes.push({
         key: `Key${keyIndex}`,
@@ -802,10 +896,17 @@ function readBpm(
 
   if (
     typeof rawBpm !== "number" ||
-    !Number.isFinite(rawBpm) ||
-    rawBpm <= 0
+    !Number.isFinite(rawBpm)
   ) {
     throw fieldInvalid(songName, "bpm");
+  }
+
+  if (rawBpm < MIN_SKY_SHEET_BPM || rawBpm > MAX_SKY_SHEET_BPM) {
+    throw new ScoreFileImportError("skysheetBpmOutOfRange", {
+      bpm: rawBpm,
+      maxBpm: MAX_SKY_SHEET_BPM,
+      minBpm: MIN_SKY_SHEET_BPM,
+    });
   }
 
   return rawBpm;
@@ -885,8 +986,12 @@ function readInstruments(
     return [];
   }
 
-  if (!Array.isArray(value) || value.length > MAX_LEGACY_LAYERS) {
+  if (!Array.isArray(value)) {
     throw fieldInvalid(songName, "instruments");
+  }
+
+  if (value.length > MAX_SKY_SHEET_TRACKS) {
+    throw tooManyTracks();
   }
 
   return value;
@@ -897,6 +1002,10 @@ function readColumnTempoChangers(
   songName: string,
 ): number[] {
   const rawTempos = readArrayField(value, "columnTempos", songName);
+
+  if (rawTempos.length > MAX_SKY_SHEET_COLUMNS) {
+    throw tooManyColumns();
+  }
 
   return rawTempos.map((rawTempo, columnIndex) =>
     readColumnTempoChanger(rawTempo, songName, columnIndex),
@@ -934,6 +1043,7 @@ function buildComposedColumnStarts(
   for (const changer of columnDurations) {
     exactTime += msPerBeat * changer;
     ensureFiniteTime(exactTime, songName);
+    ensureTimeWithinLimit(exactTime);
     starts.push(exactTime);
   }
 
@@ -946,11 +1056,12 @@ function readTrackInstrument(
   trackIndex: number,
 ): TrackInstrument {
   if (value === undefined || value === null) {
-    return { name: DEFAULT_INSTRUMENT, pitch: "" };
+    return { muted: false, name: DEFAULT_INSTRUMENT, pitch: "" };
   }
 
   if (typeof value === "string") {
     return {
+      muted: false,
       name: value.length > 0 ? value : DEFAULT_INSTRUMENT,
       pitch: "",
     };
@@ -961,6 +1072,10 @@ function readTrackInstrument(
   }
 
   if (value.name !== undefined && typeof value.name !== "string") {
+    throw trackInvalid(songName, trackIndex);
+  }
+
+  if (value.muted !== undefined && typeof value.muted !== "boolean") {
     throw trackInvalid(songName, trackIndex);
   }
 
@@ -975,6 +1090,7 @@ function readTrackInstrument(
   }
 
   return {
+    muted: value.muted === true,
     name:
       typeof value.name === "string" && value.name.length > 0
         ? value.name
@@ -989,7 +1105,7 @@ function getLegacyTrackInstrument(
   songName: string,
 ): TrackInstrument {
   if (trackIndex >= instruments.length) {
-    return { name: DEFAULT_INSTRUMENT, pitch: "" };
+    return { muted: false, name: DEFAULT_INSTRUMENT, pitch: "" };
   }
 
   return readTrackInstrument(instruments[trackIndex], songName, trackIndex);
@@ -1069,6 +1185,44 @@ function getCanonicalKeyIndex(noteNumber: number): number {
   );
 }
 
+function getMappedSkyKeyIndex(
+  instrument: TrackInstrument,
+  songPitch: string,
+  noteNumber: number,
+  songName: string,
+  trackIndex: number,
+  noteIndex: number,
+): number {
+  const pitch = instrument.pitch || songPitch;
+  const basepointOffset = SKY_PITCHES.indexOf(
+    pitch as (typeof SKY_PITCHES)[number],
+  );
+  const model = getInstrumentPitchModel(instrument.name, songName);
+  const soundingNote = noteNumber - basepointOffset;
+
+  if (!model.soundingNotes.includes(soundingNote)) {
+    throw noteUnmappable(
+      songName,
+      trackIndex,
+      noteIndex,
+      String(noteNumber),
+    );
+  }
+
+  const keyIndex = getCanonicalKeyIndex(soundingNote);
+
+  if (keyIndex === -1) {
+    throw noteUnmappable(
+      songName,
+      trackIndex,
+      noteIndex,
+      String(noteNumber),
+    );
+  }
+
+  return keyIndex;
+}
+
 function parseLayerMask(
   rawLayer: string,
   version: number,
@@ -1124,6 +1278,8 @@ function createMappedNote(
     }
   }
 
+  ensureTimeWithinLimit(time + (duration ?? 0));
+
   return duration === undefined || duration === 0
     ? { key: `Key${keyIndex}`, time }
     : { key: `Key${keyIndex}`, time, duration };
@@ -1165,6 +1321,53 @@ function ensureFiniteTime(value: number, songName: string) {
   if (!Number.isFinite(value)) {
     throw fieldInvalid(songName, "bpm");
   }
+}
+
+function ensureTimeWithinLimit(timeMs: number) {
+  if (!Number.isFinite(timeMs) || timeMs > MAX_SKY_SHEET_TIME_MS) {
+    throw new ScoreFileImportError("skysheetTimeOutOfRange", {
+      maxTimeMs: MAX_SKY_SHEET_TIME_MS,
+      timeMs: Math.round(timeMs),
+    });
+  }
+}
+
+function validateTrackList(tracks: unknown[], songName: string) {
+  if (tracks.length > MAX_SKY_SHEET_TRACKS) {
+    throw tooManyTracks();
+  }
+
+  let totalNotes = 0;
+
+  tracks.forEach((rawTrack, trackIndex) => {
+    if (!isRecord(rawTrack) || !Array.isArray(rawTrack.notes)) {
+      throw trackInvalid(songName, trackIndex);
+    }
+
+    totalNotes += rawTrack.notes.length;
+
+    if (totalNotes > MAX_SKY_SHEET_NOTES) {
+      throw tooManyNotes();
+    }
+  });
+}
+
+function tooManyTracks() {
+  return new ScoreFileImportError("skysheetTooManyTracks", {
+    maxTracks: MAX_SKY_SHEET_TRACKS,
+  });
+}
+
+function tooManyNotes() {
+  return new ScoreFileImportError("skysheetTooManyNotes", {
+    maxNotes: MAX_SKY_SHEET_NOTES,
+  });
+}
+
+function tooManyColumns() {
+  return new ScoreFileImportError("skysheetTooManyColumns", {
+    maxColumns: MAX_SKY_SHEET_COLUMNS,
+  });
 }
 
 function trackInvalid(songName: string, trackIndex: number) {

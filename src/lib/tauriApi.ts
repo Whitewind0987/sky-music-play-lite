@@ -39,7 +39,9 @@ export type ImportedScoreFileMetadata = {
   sizeBytes: number;
 };
 
-export type ScoreImportFile = Pick<File, "name" | "arrayBuffer">;
+export type ScoreImportFile = Pick<File, "name" | "arrayBuffer"> & {
+  size?: number;
+};
 
 export async function pickScoreImportFiles(title: string): Promise<ScoreImportFile[]> {
   const selected = await invoke<Array<{
@@ -49,6 +51,7 @@ export async function pickScoreImportFiles(title: string): Promise<ScoreImportFi
 
   return selected.map(({ fileName, result }) => ({
     name: fileName,
+    size: "Ok" in result ? result.Ok.length : undefined,
     async arrayBuffer() {
       if ("Err" in result) throw new Error(result.Err);
       return Uint8Array.from(result.Ok).buffer;
