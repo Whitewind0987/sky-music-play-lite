@@ -690,6 +690,7 @@ export const uiText = {
       manualPlaybackFailed: "逐音演奏失败：{error}",
       experimentalPlaybackStoppedBecauseSkyClosed: "光遇已关闭，目标窗口播放已安全停止。",
       experimentalPlaybackFinished: "实验性播放已完成。",
+      scoreHasNoPlayableNotes: "此曲谱没有可播放的音符，已取消本次播放。",
       experimentalPlaybackSentKeys: "实验性播放已发送按键：{keys}",
       experimentalPlaybackGroupedYes: "是",
       experimentalPlaybackGroupedNo: "否",
@@ -1586,6 +1587,8 @@ export const uiText = {
       manualPlaybackFailed: "Manual note playback failed: {error}",
       experimentalPlaybackStoppedBecauseSkyClosed: "Sky closed; target-window playback was stopped safely.",
       experimentalPlaybackFinished: "Experimental playback finished.",
+      scoreHasNoPlayableNotes:
+        "This score has no playable notes, so playback was not started.",
       experimentalPlaybackSentKeys: "Experimental playback sent keys: {keys}",
       experimentalPlaybackGroupedYes: "yes",
       experimentalPlaybackGroupedNo: "no",

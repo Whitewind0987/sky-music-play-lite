@@ -1480,12 +1480,19 @@ export function useExperimentalInput({
     const song = resolvedSong;
 
     if (song.songNotes.length === 0) {
+      // An empty score never counts as a successful start, matching preview and
+      // foreground playback. Roll the requested song back before the token moves.
+      rollbackRequestedPlaybackSong(
+        options.handoffToken,
+        options.rollbackPlaybackSongId,
+      );
+      finishBackgroundHandoff(options.handoffToken);
       stopExperimentalPlayback({ logStopped: false });
-      setSelectedSongIndex(songIndex);
-      setExperimentalPlaybackState("finished");
-      appendLog(text.logs.experimentalPlaybackFinished);
+      const message = text.logs.scoreHasNoPlayableNotes;
+      appendLog(message);
+      showNotice?.(message);
       options.timing.finish("empty song");
-      return true;
+      return false;
     }
 
     try {
