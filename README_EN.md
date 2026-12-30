@@ -64,8 +64,8 @@ Thanks to everyone who uses, stars, provides feedback for, or supports SkyMusicP
 
 ## 丨Features
 
-- **Score management**: built-in scores, local JSON / TXT import, drag-and-drop import, search, likes, playlists, pagination, and score export
-- **Score formats**: SkyStudio-style scores, encrypted numeric scores, `scores-v2`, long / sustained notes, and V1 → V2 conversion
+- **Score management**: built-in scores, local JSON / TXT / SkySheet (`.skysheet`) import, drag-and-drop import, search, likes, playlists, pagination, and score export
+- **Score formats**: SkyStudio-style scores, encrypted numeric scores, `scores-v2`, and SkySheet from Sky Music Nightly (composed v1–v5, recorded v1–v4), with long / sustained notes and V1 → V2 conversion; multi-track SkySheets are merged into the 15-key layout, and notes that cannot be mapped losslessly produce an import error
 - **Playback controls**: play, pause, resume, stop, next track, seeking, playback speed, and note interval adjustment
 - **Playback modes**: repeat all, repeat one, shuffle, playback queue, and Play Next
 - **Offline audio preview**: built-in piano and classical guitar, custom MP3 / WAV samples, instrument switching, volume control, and mute
