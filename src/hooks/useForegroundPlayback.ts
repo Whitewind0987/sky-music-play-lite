@@ -10,7 +10,10 @@ import { resolveForegroundPlaybackBeforeHandoff } from "../lib/foregroundPlaybac
 import { formatText } from "../lib/formatText";
 import { getLibrarySongName } from "../lib/libraryCollections";
 import { decidePlaybackFinish } from "../lib/playbackFlow";
-import { reportNaturalPlaybackCompletion } from "../lib/playbackCounts";
+import {
+  reportNaturalPlaybackCompletion,
+  resolvePlaybackCompletionEligibility,
+} from "../lib/playbackCounts";
 import { prepareWarmPlaybackPlan } from "../lib/warmPlaybackPreparation";
 import { isPreparedPlaybackPlanUnavailableError } from "../lib/preparedPlaybackPlanErrors";
 import type { PreviewPlaybackProgress } from "../lib/playbackScheduler";
@@ -72,6 +75,7 @@ type UseForegroundPlaybackOptions = {
 };
 
 type ForegroundPlaybackContext = {
+  completionEligible: boolean;
   sessionId: number;
   song: Song;
   songId: LibrarySongId | null;
@@ -314,13 +318,12 @@ export function useForegroundPlayback({
     }
 
     const sessionId = activeForegroundSessionIdRef.current;
-    if (
-      sessionId === null ||
-      (foregroundPlaybackState !== "playing" && foregroundPlaybackState !== "paused")
-    ) {
+    const context = foregroundPlaybackContextRef.current;
+    if (sessionId === null || context?.sessionId !== sessionId) {
       return;
     }
 
+    context.completionEligible = false;
     void seekForegroundPlayback(sessionId, timeMs).catch(() => {});
   }
 
@@ -336,10 +339,12 @@ export function useForegroundPlayback({
   function handleStartForegroundPlaybackFromGroup(
     songIndex: number,
     initialGroupIndex: number,
+    completionEligible: boolean,
   ) {
     if (!experimentalInputEnabled) return Promise.resolve(false);
     onBeforeStart();
     return startForegroundPlaybackForSong(songIndex, {
+      completionEligible,
       initialGroupIndex,
       withCountdown: false,
     });
@@ -379,10 +384,12 @@ export function useForegroundPlayback({
   async function startForegroundPlaybackForSong(
     songIndex: number,
     {
+      completionEligible,
       initialSeekMs,
       initialGroupIndex,
       withCountdown,
     }: {
+      completionEligible?: boolean;
       initialSeekMs?: number;
       initialGroupIndex?: number;
       withCountdown: boolean;
@@ -468,6 +475,7 @@ export function useForegroundPlayback({
     }
 
     return startPreparedForegroundPlaybackForSong({
+      completionEligible,
       initialSeekMs,
       initialGroupIndex,
       preparedPlan,
@@ -479,6 +487,7 @@ export function useForegroundPlayback({
   }
 
   async function startPreparedForegroundPlaybackForSong({
+    completionEligible,
     initialSeekMs,
     initialGroupIndex,
     preparedPlan,
@@ -487,6 +496,7 @@ export function useForegroundPlayback({
     songId,
     songIndex,
   }: {
+    completionEligible?: boolean;
     initialSeekMs?: number;
     initialGroupIndex?: number;
     preparedPlan: PreparedPlaybackPlan;
@@ -525,6 +535,11 @@ export function useForegroundPlayback({
       }
       activeForegroundSessionIdRef.current = response.sessionId;
       foregroundPlaybackContextRef.current = {
+        completionEligible: resolvePlaybackCompletionEligibility({
+          completionEligible,
+          initialGroupIndex,
+          initialSeekMs,
+        }),
         sessionId: response.sessionId,
         song: preparedPlan.song,
         songId,
@@ -565,6 +580,7 @@ export function useForegroundPlayback({
             return false;
           }
           return startPreparedForegroundPlaybackForSong({
+            completionEligible,
             initialSeekMs,
             initialGroupIndex,
             preparedPlan: replacement,
@@ -652,10 +668,13 @@ export function useForegroundPlayback({
       // Let the accepted start commit its queue update before handling completion.
       window.setTimeout(() => {
         const context = foregroundPlaybackContextRef.current;
+        if (context?.sessionId !== payload.sessionId) {
+          return;
+        }
         if (
-          context?.sessionId !== payload.sessionId ||
           !reportNaturalPlaybackCompletion({
             completedSessionIds: completedForegroundSessionIdsRef.current,
+            eligible: context.completionEligible,
             onCompleted: onPlaybackCompleted,
             sessionId: payload.sessionId,
             songId: context.songId,
@@ -750,6 +769,10 @@ export function useForegroundPlayback({
       : foregroundPlaybackContextRef.current?.songId ?? null;
   }
 
+  function getCompletionEligibility() {
+    return foregroundPlaybackContextRef.current?.completionEligible ?? false;
+  }
+
   function warmLikelyForegroundSong(currentSongIndex: number) {
     const queuedItem = peekNextQueueItemAfterCurrent(currentSongIndex, librarySongsRef.current.length);
     const nextSongIndex = queuedItem?.songIndex ?? getPlaybackOrderNextSongIndex({
@@ -793,6 +816,7 @@ export function useForegroundPlayback({
     foregroundPlaybackProgress,
     foregroundPlaybackState,
     handlePauseForegroundPlayback,
+    handlePlaybackEvent: applyForegroundPlaybackEvent,
     handlePlayForegroundSong,
     handleResumeForegroundPlayback,
     handleSeekForegroundPlayback,
@@ -800,6 +824,7 @@ export function useForegroundPlayback({
     handleStartForegroundPlaybackFromGroup,
     handleStopForegroundPlayback,
     getActiveForegroundPlaybackSongId,
+    getCompletionEligibility,
     handoffAutomaticToManual,
     isForegroundPlaybackActive,
     isForegroundStartPending,

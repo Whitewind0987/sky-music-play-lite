@@ -29,7 +29,10 @@ import {
 import { isPreparedPlaybackPlanUnavailableError } from "../lib/preparedPlaybackPlanErrors";
 import { PreparationCancelledError } from "../lib/playbackPreparationScheduler";
 import { decidePlaybackFinish } from "../lib/playbackFlow";
-import { reportNaturalPlaybackCompletion } from "../lib/playbackCounts";
+import {
+  reportNaturalPlaybackCompletion,
+  resolvePlaybackCompletionEligibility,
+} from "../lib/playbackCounts";
 import { prepareWarmPlaybackPlan } from "../lib/warmPlaybackPreparation";
 import {
   connectionLifecycleKind,
@@ -133,6 +136,7 @@ const targetWindowKeyHoldMinMs = 10;
 const targetWindowKeyHoldMaxMs = 200;
 
 type BackgroundPlaybackContext = {
+  completionEligible: boolean;
   sessionId: number;
   song: Song;
   songId: LibrarySongId | null;
@@ -436,6 +440,7 @@ export function useExperimentalInput({
       }
 
       let startGroupIndex: number | undefined;
+      let startCompletionEligible: boolean | undefined;
       let handedOffSessionId: number | null = null;
       if (
         experimentalInputModeRef.current === "target-window-message" &&
@@ -443,6 +448,8 @@ export function useExperimentalInput({
         (experimentalPlaybackState === "playing" ||
           experimentalPlaybackState === "paused")
       ) {
+        const completionEligible =
+          backgroundPlaybackContextRef.current?.completionEligible ?? false;
         const cursor = await handoffTargetAutomaticToManual();
         if (!isCurrentPlaybackOwnershipTransition(transitionToken)) {
           if (cursor !== null) {
@@ -458,11 +465,13 @@ export function useExperimentalInput({
           return null;
         }
         startGroupIndex = cursor.nextGroupIndex;
+        startCompletionEligible = completionEligible;
         handedOffSessionId = cursor.sessionId;
       } else if (
         experimentalInputModeRef.current === "foreground" &&
         foregroundPlayback.isForegroundPlaybackActive
       ) {
+        const completionEligible = foregroundPlayback.getCompletionEligibility();
         const wasRunning =
           foregroundPlayback.foregroundPlaybackState === "playing" ||
           foregroundPlayback.foregroundPlaybackState === "paused";
@@ -482,6 +491,7 @@ export function useExperimentalInput({
             return null;
           }
           startGroupIndex = cursor.nextGroupIndex;
+          startCompletionEligible = completionEligible;
           handedOffSessionId = cursor.sessionId;
         }
       }
@@ -492,6 +502,7 @@ export function useExperimentalInput({
         songId: currentSong.id,
         songIndex: selectedSongIndex,
         songName: getLibrarySongName(currentSong),
+        completionEligible: startCompletionEligible,
         startGroupIndex,
         targetWindowHwnd: targetWindowHwnd ?? undefined,
       });
@@ -524,12 +535,14 @@ export function useExperimentalInput({
     cancelManualStepHold();
     return runPlaybackOwnershipTransition(async (transitionToken) => {
       if (isManualPlaybackCurrentlyEngaged() && selectedSongIndex !== null) {
+        const completionEligible = manualPlayback.getCompletionEligibility();
         const nextGroupIndex = await manualPlayback.stopForAutomaticHandoff();
         if (!isCurrentPlaybackOwnershipTransition(transitionToken)) return false;
         if (nextGroupIndex !== null) {
           return foregroundPlayback.handleStartForegroundPlaybackFromGroup(
             selectedSongIndex,
             nextGroupIndex,
+            completionEligible,
           );
         }
       }
@@ -1241,6 +1254,10 @@ export function useExperimentalInput({
       return;
     }
 
+    const context = backgroundPlaybackContextRef.current;
+    if (context !== null) {
+      context.completionEligible = false;
+    }
     experimentalPlaybackControllerRef.current?.seekTo(timeMs);
   }
 
@@ -1258,9 +1275,12 @@ export function useExperimentalInput({
 
     return runPlaybackOwnershipTransition(async (transitionToken) => {
       if (isManualPlaybackCurrentlyEngaged()) {
+        const completionEligible = manualPlayback.getCompletionEligibility();
         const nextGroupIndex = await manualPlayback.stopForAutomaticHandoff();
         if (!isCurrentPlaybackOwnershipTransition(transitionToken)) return false;
         return startExperimentalPlaybackWithPreflight(selectedSongIndex, {
+          completionEligible:
+            nextGroupIndex === null ? undefined : completionEligible,
           initialGroupIndex: nextGroupIndex ?? undefined,
         });
       }
@@ -1285,9 +1305,14 @@ export function useExperimentalInput({
   async function startExperimentalPlaybackWithPreflight(
     songIndex: number,
     {
+      completionEligible,
       initialGroupIndex,
       initialSeekMs,
-    }: { initialGroupIndex?: number; initialSeekMs?: number } = {},
+    }: {
+      completionEligible?: boolean;
+      initialGroupIndex?: number;
+      initialSeekMs?: number;
+    } = {},
   ) {
     const preflightToken = backgroundHandoffTokenRef.current;
     const requestedPlaybackSongId = librarySongsRef.current[songIndex]?.id ?? null;
@@ -1350,6 +1375,7 @@ export function useExperimentalInput({
     foregroundPlayback.handleStopForegroundPlayback();
 
     return startExperimentalPlaybackForSong(resolvedSongIndex, song, {
+      completionEligible,
       handoffToken,
       initialGroupIndex,
       initialSeekMs,
@@ -1464,6 +1490,7 @@ export function useExperimentalInput({
     songIndex: number,
     resolvedSong: Song,
     options: {
+      completionEligible?: boolean;
       handoffToken: number;
       initialGroupIndex?: number;
       initialSeekMs?: number;
@@ -1520,6 +1547,7 @@ export function useExperimentalInput({
         return false;
       }
       return startPreparedExperimentalPlaybackForSong(songIndex, song, {
+        completionEligible: options.completionEligible,
         handoffToken: options.handoffToken,
         initialGroupIndex: options.initialGroupIndex,
         initialSeekMs: options.initialSeekMs,
@@ -1551,6 +1579,7 @@ export function useExperimentalInput({
     songIndex: number,
     song: Song,
     options: {
+      completionEligible?: boolean;
       handoffToken: number;
       initialGroupIndex?: number;
       initialSeekMs?: number;
@@ -1650,6 +1679,11 @@ export function useExperimentalInput({
 
       activeBackgroundSessionIdRef.current = response.sessionId;
       backgroundPlaybackContextRef.current = {
+        completionEligible: resolvePlaybackCompletionEligibility({
+          completionEligible: options.completionEligible,
+          initialGroupIndex: options.initialGroupIndex,
+          initialSeekMs: options.initialSeekMs,
+        }),
         sessionId: response.sessionId,
         song,
         songId: options.requestedPlaybackSongId,
@@ -1698,6 +1732,7 @@ export function useExperimentalInput({
         invalidatePlaybackPlan(options.cacheKey);
         options.timing.mark("prepared plan evicted; retrying once");
         return startExperimentalPlaybackForSong(songIndex, song, {
+          completionEligible: options.completionEligible,
           handoffToken: options.handoffToken,
           initialGroupIndex: options.initialGroupIndex,
           initialSeekMs: options.initialSeekMs,
@@ -1948,6 +1983,7 @@ export function useExperimentalInput({
         if (
           !reportNaturalPlaybackCompletion({
             completedSessionIds: completedBackgroundSessionIdsRef.current,
+            eligible: context.completionEligible,
             onCompleted: onPlaybackCompleted,
             sessionId: payload.sessionId,
             songId: context.songId,
@@ -2190,4 +2226,3 @@ function isTargetWindowInvalidError(errorMessage: string) {
       normalizedMessage.includes("no longer available"))
   );
 }
-

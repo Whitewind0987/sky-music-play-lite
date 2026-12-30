@@ -52,22 +52,44 @@ export function incrementPlayCount(
 
 export function reportNaturalPlaybackCompletion({
   completedSessionIds,
+  eligible = true,
   onCompleted,
   sessionId,
   songId,
 }: {
   completedSessionIds: Set<number>;
+  eligible?: boolean;
   onCompleted?: (songId: LibrarySongId) => void;
   sessionId: number;
   songId: LibrarySongId | null;
 }) {
-  if (songId === null || completedSessionIds.has(sessionId)) {
+  if (completedSessionIds.has(sessionId)) {
     return false;
   }
 
   completedSessionIds.add(sessionId);
-  onCompleted?.(songId);
+  if (eligible && songId !== null) {
+    onCompleted?.(songId);
+  }
   return true;
+}
+
+export function resolvePlaybackCompletionEligibility({
+  completionEligible,
+  initialGroupIndex,
+  initialSeekMs,
+}: {
+  completionEligible?: boolean;
+  initialGroupIndex?: number;
+  initialSeekMs?: number;
+}) {
+  if (completionEligible !== undefined) {
+    return completionEligible;
+  }
+
+  // A fresh session with no initial cursor starts at the first group at time 0.
+  // Handoffs pass their inherited qualification explicitly.
+  return initialGroupIndex === undefined && initialSeekMs === undefined;
 }
 
 export function removePlayCounts(
