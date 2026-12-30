@@ -58,6 +58,7 @@ import type {
 import type { V1ToV2UpgradePreferences } from "../types/v1ToV2Upgrade";
 import { normalizeUiScale, type UiScale } from "../lib/uiScale";
 import type { LibrarySortingPreferences } from "../types/librarySorting";
+import type { ThemeMode } from "../lib/theme";
 
 export const normalAppDataSaveDebounceMs = 500;
 
@@ -82,6 +83,7 @@ type UseAppPersistenceOptions = {
   ) => void;
   applyPlaybackShortcuts: (playbackShortcuts: PlaybackShortcuts) => void;
   applyScoreLibrary: (library: PersistedAppData["library"]) => void;
+  applyThemeMode: (themeMode: ThemeMode) => void;
   applyUiScale: (uiScale: UiScale) => void;
   applyV1ToV2UpgradePreferences: (
     preferences: V1ToV2UpgradePreferences,
@@ -115,6 +117,7 @@ type UseAppPersistenceOptions = {
   targetWindowKeyHoldMs: number;
   targetWindowMessageMethod: TargetWindowMessageMethod;
   text: UiText["logs"];
+  themeMode: ThemeMode;
   uiScale: UiScale;
   validCollectionSongIds?: string[];
   v1ToV2UpgradePreferences: V1ToV2UpgradePreferences;
@@ -186,6 +189,7 @@ export function useAppPersistence({
   applyPlaybackSettings,
   applyPlaybackShortcuts,
   applyScoreLibrary,
+  applyThemeMode,
   applyUiScale,
   applyV1ToV2UpgradePreferences,
   canSaveAppData = true,
@@ -217,6 +221,7 @@ export function useAppPersistence({
   targetWindowKeyHoldMs,
   targetWindowMessageMethod,
   text,
+  themeMode,
   uiScale,
   validCollectionSongIds,
   v1ToV2UpgradePreferences,
@@ -278,6 +283,7 @@ export function useAppPersistence({
       selectedLibraryCategory,
       selectedPlaylistId,
       selectedSongIndex,
+      themeMode,
       validCollectionSongIds,
       uiScale,
       v1ToV2UpgradePreferences,
@@ -528,6 +534,7 @@ export function useAppPersistence({
         applyPlaybackSettings(runtimeAppData.playbackSettings);
         applyPlaybackShortcuts(runtimeAppData.playbackShortcuts);
         applyScoreLibrary(runtimeAppData.library);
+        applyThemeMode(runtimeAppData.themeMode);
         applyExperimentalInputPreferences(
           runtimeAppData.experimentalInputPreferences,
         );
@@ -635,6 +642,7 @@ export function useAppPersistence({
     targetWindowCompatibilityProfile,
     targetWindowKeyHoldMs,
     targetWindowMessageMethod,
+    themeMode,
     uiScale,
     validCollectionSongIds,
     v1ToV2UpgradePreferences,

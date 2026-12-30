@@ -75,6 +75,7 @@ function createAppData(): PersistedAppData {
       playbackMode: defaultPlaybackMode,
       playbackSpeed: defaultPlaybackSpeed,
     },
+    themeMode: "system",
     v1ToV2UpgradePreferences:
       createDefaultV1ToV2UpgradePreferences(),
   };

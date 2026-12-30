@@ -57,6 +57,8 @@ function settingsProps(language: LanguageCode): ComponentProps<typeof SettingsPl
     onAccentColorChange: vi.fn(),
     onAccentColorReset: vi.fn(),
     onUiScaleChange: vi.fn(),
+    onThemeModeChange: vi.fn(),
+    themeMode: "system",
     uiScale: 1.2,
     onKeyMappingListenStart: vi.fn(),
     onConfirmBeforeExitChange: vi.fn(),
@@ -121,8 +123,11 @@ describe.each<LanguageCode>(["zh-CN", "en-US"])("continuous pages (%s)", (langua
     const headingPositions = headings.map((title) => markup.indexOf(`>${title}</h2>`));
     expect(headingPositions.every((position) => position >= 0)).toBe(true);
     expect(headingPositions).toEqual([...headingPositions].sort((a, b) => a - b));
-    expect(markup.match(/role="radio"/g)).toHaveLength(3);
+    expect(markup.match(/role="radio"/g)).toHaveLength(6);
     expect(markup).toContain('role="radio" aria-checked="true"');
+    expect(markup).toContain(text.settings.themeOptions.system);
+    expect(markup).toContain(text.settings.themeOptions.light);
+    expect(markup).toContain(text.settings.themeOptions.dark);
     expect(markup).toContain('class="accent-color-picker" type="color"');
     expect(markup).toContain('class="accent-color-hex-input" type="text"');
     expect(markup).toContain(text.settings.experimentalInputWarning);

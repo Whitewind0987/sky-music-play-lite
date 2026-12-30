@@ -36,6 +36,7 @@ import { SettingsPlaceholder } from "./components/SettingsPanel";
 import { UpdateDialog } from "./components/UpdateDialog";
 import { USER_MANUAL_URL } from "./config/update";
 import { useAccentColor } from "./hooks/useAccentColor";
+import { useThemeMode } from "./hooks/useThemeMode";
 import { useUiScale } from "./hooks/useUiScale";
 import { useAppFileLogger } from "./hooks/useAppFileLogger";
 import { useAppPersistence } from "./hooks/useAppPersistence";
@@ -121,6 +122,7 @@ function App() {
   const text = uiText[language];
   const appFileLogger = useAppFileLogger(language);
   const accentColor = useAccentColor();
+  const themeMode = useThemeMode();
   const uiScale = useUiScale();
   const appendDetailedLogRef = useRef(appFileLogger.appendDetailedLog);
   const missingLocalSongsRemovedRef = useRef<
@@ -307,6 +309,7 @@ function App() {
     previewAudio: previewPlayback.previewAudio,
     applyPlaybackShortcuts: playbackShortcutsController.setPlaybackShortcuts,
     applyScoreLibrary: scoreLibrary.applyScoreLibrary,
+    applyThemeMode: themeMode.applyPersistedThemeMode,
     applyUiScale: uiScale.applyPersistedUiScale,
     applyV1ToV2UpgradePreferences:
       v1ToV2UpgradePreferences.applyPersistedPreferences,
@@ -340,6 +343,7 @@ function App() {
     targetWindowKeyHoldMs: experimentalInput.targetWindowKeyHoldMs,
     targetWindowMessageMethod: experimentalInput.targetWindowMessageMethod,
     text: text.logs,
+    themeMode: themeMode.themeMode,
     uiScale: uiScale.uiScale,
     validCollectionSongIds: scoreLibrary.validCollectionSongIds,
     v1ToV2UpgradePreferences:
@@ -993,6 +997,8 @@ function App() {
           onAccentColorReset={accentColor.resetAccentColor}
           onUiScaleChange={uiScale.setUiScale}
           uiScale={uiScale.uiScale}
+          onThemeModeChange={themeMode.setThemeMode}
+          themeMode={themeMode.themeMode}
           onLanguageChange={setLanguage}
           appRuntimeInfo={appFileLogger.runtimeInfo}
           onOpenLogDirectory={appFileLogger.openLogDirectory}

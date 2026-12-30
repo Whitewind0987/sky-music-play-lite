@@ -7,6 +7,7 @@ import {
 } from "../i18n/uiText";
 import { isValidAccentColor } from "../lib/accentColor";
 import { uiScalePresets, type UiScale } from "../lib/uiScale";
+import { themeModes, type ThemeMode } from "../lib/theme";
 import type { PreviewPlaybackProgress } from "../lib/playbackScheduler";
 import type { AppRuntimeInfo } from "../lib/tauriApi";
 import {
@@ -88,6 +89,8 @@ type SettingsPlaceholderProps = {
   onAccentColorReset: () => void;
   onUiScaleChange: (uiScale: UiScale) => void;
   uiScale: UiScale;
+  onThemeModeChange: (themeMode: ThemeMode) => void;
+  themeMode: ThemeMode;
   onKeyMappingListenStart: (skyKey: SkyKeyName) => void;
   onConfirmBeforeExitChange: (confirmBeforeExit: boolean) => void;
   onLanguageChange: (language: LanguageCode) => void;
@@ -121,6 +124,8 @@ export function SettingsPlaceholder({
   onAccentColorReset,
   onUiScaleChange,
   uiScale,
+  onThemeModeChange,
+  themeMode,
   onKeyMappingListenStart,
   onConfirmBeforeExitChange,
   onLanguageChange,
@@ -675,8 +680,27 @@ export function SettingsPlaceholder({
             </button>
           </div>
           <div className="setting-row">
-            <span>{text.theme}</span>
-            <span className="fake-segment">{text.systemTheme}</span>
+            <span id="settings-theme-label">{text.theme}</span>
+            <div
+              className="ui-scale-segment theme-mode-segment"
+              role="radiogroup"
+              aria-labelledby="settings-theme-label"
+            >
+              {themeModes.map((mode) => (
+                <button
+                  className={`ui-scale-option${
+                    mode === themeMode ? " is-active" : ""
+                  }`}
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === themeMode}
+                  onClick={() => onThemeModeChange(mode)}
+                >
+                  {text.themeOptions[mode]}
+                </button>
+              ))}
+            </div>
           </div>
           <div className="setting-row">
             <span id="settings-ui-scale-label">{text.uiScale}</span>
