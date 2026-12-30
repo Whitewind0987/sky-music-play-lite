@@ -289,6 +289,7 @@ describe("storeUniqueImportedSongs", () => {
     const sourceMetadata = {
       arranger: "Arranger",
       author: "Author",
+      sourceBpm: 92,
       sourceFormat: "skysheet" as const,
       sourceVariant: "composed" as const,
       sourceVersion: 5,

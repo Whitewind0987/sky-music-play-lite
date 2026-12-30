@@ -110,6 +110,7 @@ describe("loadBuiltInScoreById", () => {
       arranger: "Arranger",
       author: "Composer",
       longNoteCount: 1,
+      sourceBpm: 120,
       sourceFormat: "scores-v2",
       sourceVersion: 2,
     });

@@ -23,22 +23,29 @@ export function extractScoreSourceMetadata(rawValue: unknown): ScoreSourceMetada
     return {};
   }
 
-  const author = readMetadataText(rawValue.author) ?? readMetadataText(rawValue.composer);
+  const author =
+    readMetadataText(rawValue.author) ?? readMetadataText(rawValue.composer);
   const arranger =
-    readMetadataText(rawValue.arrangedBy) ?? readMetadataText(rawValue.arranger);
+    readMetadataText(rawValue.arrangedBy) ??
+    readMetadataText(rawValue.arranger) ??
+    readMetadataText(rawValue.transcribedBy);
+  const sourceBpm = readOriginalBpm(rawValue.bpm);
+  const commonMetadata = {
+    ...(arranger === undefined ? {} : { arranger }),
+    ...(author === undefined ? {} : { author }),
+    ...(sourceBpm === undefined ? {} : { sourceBpm }),
+  };
 
   if (isEncryptedSong(rawValue)) {
     return normalizeScoreSourceMetadata({
-      ...(arranger === undefined ? {} : { arranger }),
-      ...(author === undefined ? {} : { author }),
+      ...commonMetadata,
       sourceFormat: "encrypted",
     });
   }
 
   if (rawValue.formatVersion === 1 || rawValue.formatVersion === 2) {
     return normalizeScoreSourceMetadata({
-      ...(arranger === undefined ? {} : { arranger }),
-      ...(author === undefined ? {} : { author }),
+      ...commonMetadata,
       sourceFormat: "scores-v2",
       sourceVersion: rawValue.formatVersion,
     });
@@ -49,8 +56,7 @@ export function extractScoreSourceMetadata(rawValue: unknown): ScoreSourceMetada
     const sourceVariant = readSkySheetVariant(rawValue);
 
     return normalizeScoreSourceMetadata({
-      ...(arranger === undefined ? {} : { arranger }),
-      ...(author === undefined ? {} : { author }),
+      ...commonMetadata,
       sourceFormat: "skysheet",
       ...(sourceVariant === undefined ? {} : { sourceVariant }),
       sourceVersion,
@@ -59,15 +65,13 @@ export function extractScoreSourceMetadata(rawValue: unknown): ScoreSourceMetada
 
   if (Array.isArray(rawValue.songNotes)) {
     return normalizeScoreSourceMetadata({
-      ...(arranger === undefined ? {} : { arranger }),
-      ...(author === undefined ? {} : { author }),
+      ...commonMetadata,
       sourceFormat: "skystudio",
     });
   }
 
   return normalizeScoreSourceMetadata({
-    ...(arranger === undefined ? {} : { arranger }),
-    ...(author === undefined ? {} : { author }),
+    ...commonMetadata,
   });
 }
 
@@ -124,6 +128,11 @@ export function normalizeScoreSourceMetadata(rawValue: unknown): ScoreSourceMeta
     rawValue.sourceVersion >= 1
       ? rawValue.sourceVersion
       : undefined;
+  const sourceBpm =
+    typeof rawValue.sourceBpm === "number" &&
+    Number.isFinite(rawValue.sourceBpm)
+      ? rawValue.sourceBpm
+      : undefined;
   const sourceVariant =
     sourceFormat === "skysheet" &&
     scoreSourceVariants.includes(rawValue.sourceVariant as ScoreSourceVariant)
@@ -134,6 +143,7 @@ export function normalizeScoreSourceMetadata(rawValue: unknown): ScoreSourceMeta
     ...(arranger === undefined ? {} : { arranger }),
     ...(author === undefined ? {} : { author }),
     ...(sourceFormat === undefined ? {} : { sourceFormat }),
+    ...(sourceBpm === undefined ? {} : { sourceBpm }),
     ...(sourceVariant === undefined ? {} : { sourceVariant }),
     ...(sourceVersion === undefined ? {} : { sourceVersion }),
   };
@@ -161,6 +171,22 @@ function readSkySheetVersion(value: Record<string, unknown>) {
     value.version >= 1
     ? value.version
     : 1;
+}
+
+function readOriginalBpm(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    const trimmedValue = value.trim();
+    const parsedValue = Number(trimmedValue);
+    if (trimmedValue.length > 0 && Number.isFinite(parsedValue)) {
+      return parsedValue;
+    }
+  }
+
+  return undefined;
 }
 
 function readSkySheetVariant(

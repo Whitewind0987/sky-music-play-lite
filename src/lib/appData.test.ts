@@ -351,6 +351,7 @@ describe("buildPersistedAppData", () => {
     const metadata = createLocalSongMetadata(createTestSong(), {
       arranger: "Arranger",
       author: "Author",
+      sourceBpm: 104,
       sourceFormat: "skysheet",
       sourceVariant: "composed",
       sourceVersion: 5,
@@ -374,6 +375,7 @@ describe("buildPersistedAppData", () => {
       "arranger",
       "author",
       "longNoteCount",
+      "sourceBpm",
       "sourceFormat",
       "sourceVariant",
       "sourceVersion",
@@ -382,6 +384,8 @@ describe("buildPersistedAppData", () => {
     }
     const oldRestored = sanitizePersistedAppData(oldRaw);
     expect(oldRestored?.library.librarySongs[0]?.metadata.sourceFormat)
+      .toBeUndefined();
+    expect(oldRestored?.library.librarySongs[0]?.metadata.sourceBpm)
       .toBeUndefined();
     expect(oldRestored?.library.librarySongs[0]?.metadata.formatVersion).toBe(1);
   });

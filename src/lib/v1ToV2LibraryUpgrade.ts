@@ -4,6 +4,7 @@
 import type {
   LibrarySong,
   LocalLibrarySong,
+  ScoreSourceMetadata,
 } from "../types/library";
 import type { Song } from "../types/score";
 import {
@@ -18,6 +19,7 @@ import {
   convertV1SongToV2,
   type V1ToV2ConversionOptions,
 } from "./v1ToV2Conversion";
+import { normalizeScoreSourceMetadata } from "./scoreSourceMetadata";
 
 type CreateLibrarySong = (song: Song) => LocalLibrarySong;
 
@@ -54,6 +56,7 @@ type CreateV2LibraryCopyOptions = {
     songId: LocalLibrarySong["id"],
     song: Song,
   ) => void;
+  sourceMetadata?: ScoreSourceMetadata;
   sourceSongId: LibrarySong["id"];
 };
 
@@ -89,6 +92,7 @@ export async function createV2LocalLibraryCopy({
   loadSourceSong,
   saveImportedScoreSong,
   seedImportedScoreSong,
+  sourceMetadata,
   sourceSongId,
 }: CreateV2LibraryCopyOptions): Promise<CreateV2LibraryCopyResult> {
   if (isMutationBlocked?.()) {
@@ -118,8 +122,18 @@ export async function createV2LocalLibraryCopy({
   const convertedMetadata = createLocalSongMetadata(convertedSong);
   const convertedContentFingerprint =
     getSongContentFingerprint(convertedSong);
+  const existingLibrarySongs = getExistingLibrarySongs();
+  const sourceLibrarySong = existingLibrarySongs.find(
+    (librarySong) => librarySong.id === sourceSongId,
+  );
+  const preservedSourceMetadata = normalizeScoreSourceMetadata(
+    sourceMetadata ??
+      (sourceLibrarySong?.source === "local-import"
+        ? sourceLibrarySong.metadata
+        : {}),
+  );
 
-  for (const existingLibrarySong of getExistingLibrarySongs()) {
+  for (const existingLibrarySong of existingLibrarySongs) {
     if (
       existingLibrarySong.id === sourceSongId ||
       getLibrarySongFormatVersion(existingLibrarySong) !== 2
@@ -182,6 +196,10 @@ export async function createV2LocalLibraryCopy({
   const librarySong: LocalLibrarySong = {
     ...createLibrarySong(convertedSong),
     libraryGroup: "converted",
+    metadata: createLocalSongMetadata(
+      convertedSong,
+      preservedSourceMetadata,
+    ),
   };
 
   if (isMutationBlocked?.()) {

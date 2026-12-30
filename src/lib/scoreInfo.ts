@@ -36,6 +36,14 @@ export function formatScoreInfoDuration(durationMs: number | undefined) {
   return `${minutes}:${seconds}`;
 }
 
+export function formatScoreInfoBpm(bpm: number | undefined) {
+  return typeof bpm === "number" && Number.isFinite(bpm) ? String(bpm) : null;
+}
+
+export function formatCurrentScoreFormat(formatVersion: 1 | 2 | undefined) {
+  return formatVersion === undefined ? null : `V${formatVersion}`;
+}
+
 export function formatScoreInfoSource(
   details: ScoreInfoDetails | null,
   labels: {

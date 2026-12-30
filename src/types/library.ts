@@ -18,6 +18,7 @@ export type ScoreSourceMetadata = {
   arranger?: string;
   author?: string;
   sourceFormat?: ScoreSourceFormat;
+  sourceBpm?: number;
   sourceVariant?: ScoreSourceVariant;
   sourceVersion?: number;
 };
@@ -42,6 +43,7 @@ export type LocalSongMetadata = {
   noteGroupDelaysMs?: number[];
   noteGroupMaxHoldMs?: number[];
   pitchLevel: number;
+  sourceBpm?: number;
   sourceFormat?: ScoreSourceFormat;
   sourceVariant?: ScoreSourceVariant;
   sourceVersion?: number;

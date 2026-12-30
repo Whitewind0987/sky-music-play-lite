@@ -2,12 +2,14 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState } from "react";
 import type { UiText } from "../i18n/uiText";
 import {
-  getLibrarySongBpm,
+  getLibrarySongFormatVersion,
   getLibrarySongName,
   getLibrarySongNoteCount,
   getLibrarySongRawDurationMs,
 } from "../lib/libraryCollections";
 import {
+  formatCurrentScoreFormat,
+  formatScoreInfoBpm,
   formatScoreInfoDuration,
   formatScoreInfoSource,
   getStoredLocalScoreInfo,
@@ -68,7 +70,6 @@ export function ScoreInfoDialog({
   }, [librarySong.id]);
 
   const songName = getLibrarySongName(librarySong);
-  const bpm = getLibrarySongBpm(librarySong);
   const rawDurationMs =
     librarySong.source === "built-in" &&
     !librarySong.isBuiltInLoaded &&
@@ -94,8 +95,14 @@ export function ScoreInfoDialog({
       }),
     },
     {
+      label: infoText.fields.currentFormat,
+      value:
+        formatCurrentScoreFormat(getLibrarySongFormatVersion(librarySong)) ??
+        unknown,
+    },
+    {
       label: infoText.fields.bpm,
-      value: Number.isFinite(bpm) ? String(bpm) : unknown,
+      value: formatScoreInfoBpm(details?.sourceBpm) ?? unknown,
     },
     {
       label: infoText.fields.duration,

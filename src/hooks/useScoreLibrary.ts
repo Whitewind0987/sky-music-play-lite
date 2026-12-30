@@ -1080,6 +1080,21 @@ export function useScoreLibrary({
     return runWithScoreUpgradeInProgress(
       isScoreUpgradeInProgressRef,
       async () => {
+        let sourceMetadata = normalizeScoreSourceMetadata(
+          sourceLibrarySong.source === "local-import"
+            ? sourceLibrarySong.metadata
+            : {},
+        );
+        if (sourceLibrarySong.source === "built-in") {
+          try {
+            sourceMetadata = normalizeScoreSourceMetadata(
+              (await loadBuiltInScoreInfoById(sourceSongId)) ?? {},
+            );
+          } catch {
+            sourceMetadata = {};
+          }
+        }
+
         const result = await createV2LocalLibraryCopy({
           conversionOptions,
           getExistingLibrarySongs: () => librarySongsRef.current,
@@ -1117,6 +1132,7 @@ export function useScoreLibrary({
           seedImportedScoreSong: (songId, song) => {
             importedScoreSongLoaderRef.current.seed(songId, song);
           },
+          sourceMetadata,
           sourceSongId,
         });
 

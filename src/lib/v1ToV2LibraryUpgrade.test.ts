@@ -9,6 +9,7 @@ import type {
 } from "../types/library";
 import type { Song } from "../types/score";
 import { createLocalSongMetadata } from "./libraryCollections";
+import { getPlayCount } from "./playbackCounts";
 import { convertV1SongToV2 } from "./v1ToV2Conversion";
 import {
   createV2LocalLibraryCopy,
@@ -140,6 +141,73 @@ describe("createV2LocalLibraryCopy", () => {
 
     expect(result).toMatchObject({ reason: "storage", status: "failed" });
     expect(seed).not.toHaveBeenCalled();
+  });
+
+  it("preserves source provenance on a converted copy without inheriting play counts", async () => {
+    const sourceSong = createV1Song();
+    const source: LocalLibrarySong = {
+      ...createLocalSong("local-source", sourceSong),
+      metadata: createLocalSongMetadata(sourceSong, {
+        arranger: "Arranger",
+        author: "Author",
+        sourceBpm: 96,
+        sourceFormat: "scores-v2",
+        sourceVersion: 1,
+      }),
+    };
+    const playCounts = { "local-source": 5 };
+    const result = await createV2LocalLibraryCopy({
+      conversionOptions,
+      createLibrarySong: (song) => createLocalSong("local-copy", song),
+      getExistingLibrarySongs: () => [source],
+      loadSourceSong: async () => sourceSong,
+      saveImportedScoreSong: vi.fn().mockResolvedValue(undefined),
+      seedImportedScoreSong: vi.fn(),
+      sourceSongId: source.id,
+    });
+
+    expect(result.status).toBe("created");
+    if (result.status !== "created") return;
+    expect(result.librarySong.id).toBe("local-copy");
+    expect(result.librarySong.metadata).toMatchObject({
+      arranger: "Arranger",
+      author: "Author",
+      formatVersion: 2,
+      sourceBpm: 96,
+      sourceFormat: "scores-v2",
+      sourceVersion: 1,
+    });
+    expect(result.librarySong.metadata.longNoteCount).toBeGreaterThan(0);
+    expect(getPlayCount(playCounts, result.librarySong.id)).toBe(0);
+    expect(getPlayCount(playCounts, source.id)).toBe(5);
+  });
+
+  it("uses source metadata resolved for a built-in source when converting it", async () => {
+    const sourceSong = createV1Song();
+    const source = createBuiltInSong(sourceSong);
+    const result = await createV2LocalLibraryCopy({
+      conversionOptions,
+      createLibrarySong: (song) => createLocalSong("builtin-copy", song),
+      getExistingLibrarySongs: () => [source],
+      loadSourceSong: async () => sourceSong,
+      saveImportedScoreSong: vi.fn().mockResolvedValue(undefined),
+      seedImportedScoreSong: vi.fn(),
+      sourceMetadata: {
+        author: "Built-in Author",
+        sourceBpm: 120,
+        sourceFormat: "skystudio",
+      },
+      sourceSongId: source.id,
+    });
+
+    expect(result.status).toBe("created");
+    if (result.status !== "created") return;
+    expect(result.librarySong.metadata).toMatchObject({
+      author: "Built-in Author",
+      formatVersion: 2,
+      sourceBpm: 120,
+      sourceFormat: "skystudio",
+    });
   });
 
   it("does not resolve or seed the new record before storage finishes", async () => {

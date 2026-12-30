@@ -50,6 +50,7 @@ describe("original score source metadata", () => {
     expect(entry?.sourceMetadata).toEqual({
       arranger: "Arranger",
       author: "Original Artist",
+      sourceBpm: 120,
       sourceFormat: "skystudio",
     });
     expect(entry?.sourceMetadata.sourceVersion).toBeUndefined();
@@ -78,6 +79,7 @@ describe("original score source metadata", () => {
     expect(entry?.song.formatVersion).toBe(2);
     expect(entry?.sourceMetadata).toEqual({
       author: "Composer",
+      sourceBpm: 120,
       sourceFormat: "scores-v2",
       sourceVersion: 2,
     });
@@ -134,6 +136,7 @@ describe("original score source metadata", () => {
     expect(entry?.song.formatVersion).toBe(2);
     expect(entry?.sourceMetadata).toEqual({
       author: "SkySheet Author",
+      sourceBpm: 120,
       sourceFormat: "skysheet",
       sourceVariant: "composed",
       sourceVersion: 5,
@@ -166,6 +169,7 @@ describe("original score source metadata", () => {
     expect(entry?.sourceMetadata).toEqual({
       arranger: "Legacy Arranger",
       author: "Legacy Author",
+      sourceBpm: 120,
       sourceFormat: "skysheet",
       sourceVariant: "composed",
       sourceVersion: 3,
@@ -201,7 +205,64 @@ describe("original score source metadata", () => {
       }),
     ).toEqual({ sourceFormat: "scores-v2" });
     expect(extractScoreSourceMetadata(raw)).toEqual({
+      sourceBpm: 120,
       sourceFormat: "skystudio",
     });
+  });
+
+  it("falls back to transcribedBy for arranger without inventing an author", () => {
+    const [entry] = parseScoreFileContentWithMetadata(
+      JSON.stringify([
+        {
+          name: "Transcribed Song",
+          transcribedBy: "Scribe",
+          bpm: 96,
+          songNotes: [{ time: 0, key: "1Key0" }],
+        },
+      ]),
+    );
+
+    expect(entry?.sourceMetadata).toEqual({
+      arranger: "Scribe",
+      sourceBpm: 96,
+      sourceFormat: "skystudio",
+    });
+    expect(entry?.sourceMetadata.author).toBeUndefined();
+  });
+
+  it("keeps missing BPM unknown while playback keeps parser defaults", () => {
+    const [skyStudio] = parseScoreFileContentWithMetadata(
+      JSON.stringify([
+        {
+          name: "No BPM SkyStudio",
+          songNotes: [{ time: 0, key: "1Key0" }],
+        },
+      ]),
+    );
+    const [skySheetRecorded] = parseScoreFileContentWithMetadata(
+      JSON.stringify({
+        name: "No BPM SkySheet",
+        type: "recorded",
+        version: 4,
+        pitch: "C",
+        data: { appName: "Sky", isComposedVersion: false },
+        tracks: [
+          {
+            instrument: { name: "Piano", pitch: "" },
+            notes: [[62, 250]],
+          },
+        ],
+      }),
+    );
+
+    expect(skyStudio?.song.bpm).toBe(120);
+    expect(skyStudio?.sourceMetadata.sourceBpm).toBeUndefined();
+    expect(skySheetRecorded?.song.bpm).toBe(220);
+    expect(skySheetRecorded?.sourceMetadata).toMatchObject({
+      sourceFormat: "skysheet",
+      sourceVariant: "recorded",
+      sourceVersion: 4,
+    });
+    expect(skySheetRecorded?.sourceMetadata.sourceBpm).toBeUndefined();
   });
 });

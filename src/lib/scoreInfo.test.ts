@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createLocalSongMetadata } from "./libraryCollections";
 import {
+  formatCurrentScoreFormat,
+  formatScoreInfoBpm,
   formatScoreInfoDuration,
   formatScoreInfoSource,
   getStoredLocalScoreInfo,
@@ -38,6 +40,15 @@ describe("score information formatting", () => {
     expect(formatScoreInfoDuration(-1)).toBeNull();
   });
 
+  it("formats source BPM and current score format without defaulting unknown values", () => {
+    expect(formatScoreInfoBpm(96)).toBe("96");
+    expect(formatScoreInfoBpm(undefined)).toBeNull();
+    expect(formatScoreInfoBpm(Number.NaN)).toBeNull();
+    expect(formatCurrentScoreFormat(1)).toBe("V1");
+    expect(formatCurrentScoreFormat(2)).toBe("V2");
+    expect(formatCurrentScoreFormat(undefined)).toBeNull();
+  });
+
   it("reads persisted local metadata without inventing missing fields", () => {
     const metadata = createLocalSongMetadata(
       {
@@ -50,6 +61,7 @@ describe("score information formatting", () => {
       },
       {
         author: "Author",
+        sourceBpm: 100,
         sourceFormat: "scores-v2",
         sourceVersion: 2,
       },
@@ -65,6 +77,7 @@ describe("score information formatting", () => {
     ).toEqual({
       author: "Author",
       longNoteCount: 1,
+      sourceBpm: 100,
       sourceFormat: "scores-v2",
       sourceVersion: 2,
     });
@@ -81,5 +94,32 @@ describe("score information formatting", () => {
       },
       source: "built-in",
     })).toBeNull();
+  });
+
+  it("keeps old data source BPM and provenance unknown instead of using the parser default", () => {
+    const oldMetadata = {
+      ...createLocalSongMetadata({
+        name: "Old song",
+        bpm: 120,
+        bitsPerPage: 16,
+        pitchLevel: 0,
+        isComposed: false,
+        songNotes: [{ time: 0, key: "Key0" }],
+      }),
+    };
+    delete oldMetadata.longNoteCount;
+    delete oldMetadata.sourceBpm;
+    delete oldMetadata.sourceFormat;
+
+    const info = getStoredLocalScoreInfo({
+      id: "local-old",
+      importedAt: 1,
+      metadata: oldMetadata,
+      source: "local-import",
+    });
+
+    expect(oldMetadata.bpm).toBe(120);
+    expect(info).toEqual({});
+    expect(formatScoreInfoBpm(info?.sourceBpm)).toBeNull();
   });
 });
