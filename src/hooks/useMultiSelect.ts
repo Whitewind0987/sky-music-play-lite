@@ -16,12 +16,34 @@ export type MultiSelectState = {
   count: number;
 };
 
-export function useMultiSelect(scopeKey: string): MultiSelectState {
+export function useMultiSelect(
+  scopeKey: string,
+  availableSongIds?: readonly LibrarySongId[],
+): MultiSelectState {
   const [enabled, setEnabled] = useState(false);
   // Each visit has its own scope, including a return to a previously opened playlist.
   const scope = useMemo(() => ({ key: scopeKey }), [scopeKey]);
   const [selection, setSelection] = useState(() => ({ scope, ids: new Set<LibrarySongId>() }));
-  const current = selection.scope === scope ? selection : { scope, ids: new Set<LibrarySongId>() };
+  const availableSongIdSet = useMemo(
+    () => (availableSongIds === undefined ? null : new Set(availableSongIds)),
+    [availableSongIds],
+  );
+  const scopedSelection =
+    selection.scope === scope ? selection : { scope, ids: new Set<LibrarySongId>() };
+  // Remove IDs that are no longer in the library from the stored selection, not
+  // only from the returned view, so they cannot come back if the ID reappears.
+  const current = useMemo(() => {
+    if (availableSongIdSet === null) {
+      return scopedSelection;
+    }
+
+    const ids = new Set(
+      [...scopedSelection.ids].filter((songId) => availableSongIdSet.has(songId)),
+    );
+    return ids.size === scopedSelection.ids.size
+      ? scopedSelection
+      : { scope, ids };
+  }, [availableSongIdSet, scope, scopedSelection]);
   if (current !== selection) {
     setSelection(current);
   }
