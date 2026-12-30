@@ -38,6 +38,23 @@ describe("theme mode", () => {
     expect(readCachedThemeMode(storage)).toBe("dark");
   });
 
+  it("restores a manual theme after restart while system changes stay independent", () => {
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    };
+    cacheThemeMode("dark", storage);
+    const restoredMode = readCachedThemeMode(storage);
+
+    expect(restoredMode).toBe("dark");
+    expect(resolveThemeMode(restoredMode, false)).toBe("dark");
+    expect(resolveThemeMode(restoredMode, true)).toBe("dark");
+    expect(resolveThemeMode("system", false)).toBe("light");
+    expect(resolveThemeMode("system", true)).toBe("dark");
+    expect(resolveThemeMode("light", true)).toBe("light");
+  });
+
   it("applies the resolved theme to the root element", () => {
     const root = {
       dataset: {} as Record<string, string>,

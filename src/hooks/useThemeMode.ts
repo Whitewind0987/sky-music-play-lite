@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { applyNativeWindowTheme } from "../lib/nativeWindowTheme";
 import {
   applyResolvedTheme,
   cacheThemeMode,
@@ -18,6 +19,7 @@ export function useThemeMode() {
   const [systemPrefersDark, setSystemPrefersDark] = useState(() =>
     getSystemPrefersDark(),
   );
+  const nativeThemeSyncRef = useRef<Promise<void>>(Promise.resolve());
   const resolvedTheme = resolveThemeMode(themeMode, systemPrefersDark);
 
   useEffect(() => {
@@ -34,6 +36,12 @@ export function useThemeMode() {
   useEffect(() => {
     applyResolvedTheme(resolvedTheme);
   }, [resolvedTheme]);
+
+  useEffect(() => {
+    nativeThemeSyncRef.current = nativeThemeSyncRef.current.then(async () => {
+      await applyNativeWindowTheme(themeMode);
+    });
+  }, [themeMode]);
 
   const setThemeMode = useCallback((value: unknown) => {
     const nextThemeMode = normalizeThemeMode(value);
