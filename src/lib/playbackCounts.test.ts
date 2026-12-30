@@ -4,6 +4,7 @@ import {
   incrementPlayCount,
   removePlayCounts,
   reportNaturalPlaybackCompletion,
+  resolvePlaybackCompletionEligibility,
   sanitizePlayCounts,
 } from "./playbackCounts";
 
@@ -37,12 +38,17 @@ describe("playback counts", () => {
     expect(getPlayCount(firstSong, "local-b")).toBe(0);
   });
 
-  it("counts a natural completion once per session and ignores duplicate events", () => {
+  it("counts a completed session once and keeps finish processing independent of eligibility", () => {
     const completedSessionIds = new Set<number>();
     const onCompleted = vi.fn();
-    const report = (sessionId: number, songId: string | null = "local-a") =>
+    const report = (
+      sessionId: number,
+      songId: string | null = "local-a",
+      eligible = true,
+    ) =>
       reportNaturalPlaybackCompletion({
         completedSessionIds,
+        eligible,
         onCompleted,
         sessionId,
         songId,
@@ -50,9 +56,33 @@ describe("playback counts", () => {
 
     expect(report(1)).toBe(true);
     expect(report(1)).toBe(false);
-    expect(report(2, null)).toBe(false);
-    expect(report(2)).toBe(true);
+    expect(report(2, "local-a", false)).toBe(true);
+    expect(report(2)).toBe(false);
+    expect(report(3, null)).toBe(true);
+    expect(report(4)).toBe(true);
     expect(onCompleted.mock.calls).toEqual([["local-a"], ["local-a"]]);
+  });
+
+  it("qualifies only fresh starts or explicit qualifying handoffs", () => {
+    expect(resolvePlaybackCompletionEligibility({})).toBe(true);
+    expect(
+      resolvePlaybackCompletionEligibility({ initialSeekMs: 1000 }),
+    ).toBe(false);
+    expect(
+      resolvePlaybackCompletionEligibility({ initialGroupIndex: 2 }),
+    ).toBe(false);
+    expect(
+      resolvePlaybackCompletionEligibility({
+        completionEligible: true,
+        initialGroupIndex: 2,
+      }),
+    ).toBe(true);
+    expect(
+      resolvePlaybackCompletionEligibility({
+        completionEligible: false,
+        initialGroupIndex: 0,
+      }),
+    ).toBe(false);
   });
 
   it("removes counts only for deleted song IDs", () => {

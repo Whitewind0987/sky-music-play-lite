@@ -57,6 +57,7 @@ type UseManualPlaybackOptions = {
 };
 
 type ManualStepRequest = {
+  completionEligible?: boolean;
   songId: LibrarySongId;
   songIndex: number;
   songName: string;
@@ -92,6 +93,7 @@ export function useManualPlayback({
   const handoffBarrierRef = useRef(createManualPlaybackHandoffBarrier());
   const terminalSessionIdsRef = useRef(new Set<number>());
   const progressRef = useRef<ManualPlaybackUiProgress>(emptyManualPlaybackProgress);
+  const completionEligibleRef = useRef(false);
   const [manualOutputMode, setManualOutputMode] =
     useState<ManualPlaybackOutputMode | null>(null);
   const [manualSongId, setManualSongId] = useState<LibrarySongId | null>(null);
@@ -119,6 +121,7 @@ export function useManualPlayback({
       activeSessionIdRef.current = null;
       manualSongIdRef.current = null;
       manualOutputModeRef.current = null;
+      completionEligibleRef.current = false;
       pendingEventsRef.current.clear();
       terminalSessionIdsRef.current.clear();
       handoffBarrierRef.current.invalidate();
@@ -152,7 +155,7 @@ export function useManualPlayback({
           manualProgressFromFinishedEvent(payload.progress, progressRef.current),
         );
         updateState("finished");
-        if (completedSongId !== null) {
+        if (completionEligibleRef.current && completedSongId !== null) {
           onPlaybackCompleted?.(completedSongId);
         }
         return;
@@ -323,6 +326,8 @@ export function useManualPlayback({
       terminalSessionIdsRef.current.clear();
       manualSongIdRef.current = request.songId;
       manualOutputModeRef.current = outputMode;
+      completionEligibleRef.current =
+        request.completionEligible ?? request.startGroupIndex === undefined;
       setManualSongId(request.songId);
       setManualOutputMode(outputMode);
       updateProgress(emptyManualPlaybackProgress);
@@ -459,6 +464,7 @@ export function useManualPlayback({
       activeSessionIdRef.current = null;
       manualSongIdRef.current = null;
       manualOutputModeRef.current = null;
+      completionEligibleRef.current = false;
       pendingEventsRef.current.clear();
       terminalSessionIdsRef.current.clear();
       setManualSongId(null);
@@ -482,8 +488,11 @@ export function useManualPlayback({
 
   return {
     activeSessionId: activeSessionIdRef.current,
+    handlePlaybackEvent: (payload: ManualPlaybackEventPayload) =>
+      eventHandlerRef.current(payload),
     handleStep,
     getActiveSessionId: () => activeSessionIdRef.current,
+    getCompletionEligibility: () => completionEligibleRef.current,
     getIsTargetWindowEngaged: () =>
       isManualPlaybackEngaged(stateRef.current) &&
       manualOutputModeRef.current === "target-window",
