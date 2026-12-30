@@ -415,10 +415,13 @@ function App() {
   const [queueOpen, setQueueOpen] = useState(false);
   const [isLibrarySearchToolbarVisible, setIsLibrarySearchToolbarVisible] =
     useState(true);
-  const multiSelect = useMultiSelect(JSON.stringify([
-    scoreLibrary.selectedLibraryCategory,
-    scoreLibrary.selectedLibraryCategory === "playlists" ? scoreLibrary.selectedPlaylistId : null,
-  ]));
+  const multiSelect = useMultiSelect(
+    JSON.stringify([
+      scoreLibrary.selectedLibraryCategory,
+      scoreLibrary.selectedLibraryCategory === "playlists" ? scoreLibrary.selectedPlaylistId : null,
+    ]),
+    scoreLibrary.validCollectionSongIds,
+  );
 
   const [isCreatingPlaylistFromSidebar, setIsCreatingPlaylistFromSidebar] =
     useState(false);

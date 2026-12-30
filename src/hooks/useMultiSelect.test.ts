@@ -36,3 +36,26 @@ it("keeps selection in the same scope, clears it on navigation, and ignores an o
     [true, []],
   ]);
 });
+
+it("drops selected IDs that are removed from the library so they do not return", () => {
+  const snapshots: Array<[number, number, string[]]> = [];
+
+  function Harness() {
+    const [step, setStep] = useState(0);
+    const availableSongIds =
+      step === 1 ? ["a"] : ["a", "b"];
+    const selection = useMultiSelect("local-imports", availableSongIds);
+    snapshots.push([availableSongIds.length, selection.count, [...selection.selected]]);
+
+    if (step === 0) {
+      selection.selectAll(["a", "b"]);
+      setStep(1);
+    } else if (step === 1) {
+      setStep(2);
+    }
+    return null;
+  }
+
+  renderToStaticMarkup(createElement(Harness));
+  expect(snapshots[snapshots.length - 1]).toEqual([2, 1, ["a"]]);
+});
