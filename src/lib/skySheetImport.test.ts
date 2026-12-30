@@ -230,13 +230,13 @@ describe("SkySheet version-specific pitch semantics", () => {
 
     expect(v4Composed.songNotes).toEqual([{ key: "Key0", time: 100 }]);
     expect(v3Recorded.songNotes).toEqual([
-      { key: "Key0", time: 100 },
-      { key: "Key1", time: 200 },
+      { key: "Key1", time: 100 },
+      { key: "Key2", time: 200 },
     ]);
     expect(v5Composed.songNotes[0]).toEqual({ key: "Key0", time: 100 });
   });
 
-  it("maps a D-key F# back to Key2 and applies per-track basepoints independently", () => {
+  it("maps a D-key F# back to Key2 and merges equal actual pitches across tracks", () => {
     const song = parseSkySheetSong({
       name: "D key and track basepoint",
       type: "composed",
@@ -261,10 +261,57 @@ describe("SkySheet version-specific pitch semantics", () => {
     });
 
     expect(song.songNotes).toEqual([
-      { key: "Key1", time: 100 },
       { key: "Key2", time: 100 },
       { key: "Key0", time: 600 },
     ]);
+  });
+
+  it("keeps different actual pitches distinct when tracks use different basepoints", () => {
+    const song = parseSkySheetSong({
+      name: "Track collision",
+      type: "composed",
+      version: 5,
+      bpm: 120,
+      pitch: "C",
+      data: { appName: "Sky", isComposedVersion: true },
+      columnTempos: [0],
+      tracks: [
+        {
+          instrument: { name: "Piano", pitch: "" },
+          notes: [[0, 60]],
+        },
+        {
+          instrument: { name: "Piano", pitch: "D" },
+          notes: [[0, 62]],
+        },
+      ],
+    });
+
+    expect(song.songNotes).toEqual([
+      { key: "Key0", time: 100 },
+      { key: "Key1", time: 100 },
+    ]);
+  });
+
+  it("rejects a playable track note that falls outside the song target layout", () => {
+    expectSkySheetError(
+      {
+        name: "Outside target layout",
+        type: "composed",
+        version: 5,
+        bpm: 120,
+        pitch: "C",
+        data: { appName: "Sky", isComposedVersion: true },
+        columnTempos: [0],
+        tracks: [
+          {
+            instrument: { name: "Piano", pitch: "D" },
+            notes: [[0, 66]],
+          },
+        ],
+      },
+      "skysheetNoteUnmappable",
+    );
   });
 
   it("uses instrument sounding ranges and rejects unplayable or out-of-layout notes", () => {
@@ -337,7 +384,8 @@ describe("SkySheet legacy columns", () => {
       songNotes: [
         { key: "Key0", time: 100 },
         { key: "Key0", time: 600 },
-        { key: "Key4", time: 1350 },
+        { key: "Key1", time: 600 },
+        { key: "Key5", time: 1350 },
       ],
     });
   });
@@ -460,6 +508,19 @@ describe("SkySheet content detection and encoding", () => {
       parseScoreFileContent(JSON.stringify(native))[0],
     );
     expect(parseScoreFileSongAtIndex(JSON.stringify(native), 1)).toBeNull();
+  });
+
+  it("imports a single legacy hybrid object with columns and preserves songNotes", () => {
+    const content = JSON.stringify(createLegacyHybridSong());
+    const normal = parseScoreFileContent(content);
+
+    expect(normal).toHaveLength(1);
+    expect(normal[0]?.songNotes).toEqual([
+      { key: "1Key0", time: 100 },
+      { key: "1Key2", time: 462 },
+    ]);
+    expect(parseScoreFileSongAtIndex(content, 0)).toEqual(normal[0]);
+    expect(parseScoreFileSongAtIndex(content, 1)).toBeNull();
   });
 
   it("reads a Nightly sheet saved as UTF-16 with a byte-order mark", () => {

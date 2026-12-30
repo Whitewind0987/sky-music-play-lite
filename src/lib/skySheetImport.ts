@@ -228,7 +228,7 @@ export function isSkySheetSongCandidate(value: unknown): boolean {
     return false;
   }
 
-  if (isLegacyHybridWithSongNotes(value)) {
+  if (isLegacySkySheetSong(value)) {
     return false;
   }
 
@@ -253,9 +253,13 @@ export function isSkySheetSongCandidate(value: unknown): boolean {
   );
 }
 
-function isLegacyHybridWithSongNotes(
-  value: Record<string, unknown>,
+export function isLegacySkySheetSong(
+  value: unknown,
 ): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+
   if (
     !Array.isArray(value.songNotes) ||
     "tracks" in value ||
@@ -1193,14 +1197,11 @@ function getMappedSkyKeyIndex(
   trackIndex: number,
   noteIndex: number,
 ): number {
-  const pitch = instrument.pitch || songPitch;
-  const basepointOffset = SKY_PITCHES.indexOf(
-    pitch as (typeof SKY_PITCHES)[number],
-  );
   const model = getInstrumentPitchModel(instrument.name, songName);
-  const soundingNote = noteNumber - basepointOffset;
+  const trackLocalPitch =
+    noteNumber - getBasepointOffset(instrument.pitch || songPitch);
 
-  if (!model.soundingNotes.includes(soundingNote)) {
+  if (!model.soundingNotes.includes(trackLocalPitch)) {
     throw noteUnmappable(
       songName,
       trackIndex,
@@ -1209,7 +1210,8 @@ function getMappedSkyKeyIndex(
     );
   }
 
-  const keyIndex = getCanonicalKeyIndex(soundingNote);
+  const layoutPitch = noteNumber - getBasepointOffset(songPitch);
+  const keyIndex = getCanonicalKeyIndex(layoutPitch);
 
   if (keyIndex === -1) {
     throw noteUnmappable(
@@ -1221,6 +1223,10 @@ function getMappedSkyKeyIndex(
   }
 
   return keyIndex;
+}
+
+function getBasepointOffset(pitch: string): number {
+  return SKY_PITCHES.indexOf(pitch as (typeof SKY_PITCHES)[number]);
 }
 
 function parseLayerMask(

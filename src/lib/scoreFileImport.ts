@@ -1,6 +1,7 @@
 import type { Note, Song } from "../types/score";
 import {
   isSkySheetSongCandidate,
+  isLegacySkySheetSong,
   parseSkySheetSong,
 } from "./skySheetImport";
 import {
@@ -69,6 +70,9 @@ export function parseScoreFileContent(content: string): Song[] {
     if (isSkySheetSongCandidate(parsed)) {
       return [parseScoreEntry(parsed, 0)];
     }
+    if (isLegacySkySheetSong(parsed)) {
+      return [validateSong(parsed, 0)];
+    }
 
     throw new ScoreFileImportError("topLevelNotArray");
   }
@@ -99,7 +103,7 @@ export function parseScoreFileSongAtIndex(
   }
 
   if (!Array.isArray(parsed)) {
-    if (isSkySheetSongCandidate(parsed)) {
+    if (isSkySheetSongCandidate(parsed) || isLegacySkySheetSong(parsed)) {
       return songIndex === 0 ? parseScoreEntry(parsed, 0) : null;
     }
 
