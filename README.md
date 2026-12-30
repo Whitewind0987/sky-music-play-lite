@@ -63,7 +63,7 @@ SkyMusicPlay Lite 会继续保持 **免费和开源**。
 
 - **曲谱管理**：内置曲谱、本地 JSON / TXT / SkySheet（`.skysheet`）导入、拖拽导入、搜索、我喜欢、歌单、分页与曲谱导出
 - **曲库多选**：支持拖动勾选、全选本页，以及批量管理歌单和收藏、移动分类与删除本地曲谱
-- **曲谱格式**：支持 SkyStudio-style、加密数字曲谱、`scores-v2` 和 [Sky Music Nightly](https://sky-music.specy.app/) 的 SkySheet（编曲谱 v1–v5、录制谱 v1–v4），支持长音 / 延音以及 V1 → V2 转换
+- **曲谱格式**：支持 SkyStudio-style、加密数字曲谱、`scores-v2` 和 [Sky Music Nightly](https://sky-music.specy.app/) 的 SkySheet，支持长音 / 延音以及 V1 → V2 转换
 - **播放控制**：播放、暂停、继续、停止、下一首、进度拖动、倍速和音符间隔调节
 - **播放模式**：列表循环、单曲循环、随机播放、播放队列与下一首播放
 - **离线音频试听**：内置钢琴和古典吉他，支持导入自定义 MP3 / WAV 音源、切换乐器、调节音量和静音
