@@ -1,46 +1,22 @@
 import type { Note, Song } from "../types/score";
 import {
+  isSkySheetSongCandidate,
+  parseSkySheetSong,
+} from "./skySheetImport";
+import {
+  ScoreFileImportError,
+  type ScoreFileImportErrorCode,
+} from "./scoreFileImportError";
+import {
   decryptEncryptedSongNotes,
   SheetDecryptError,
 } from "./sheetDecrypt";
 
-const SUPPORTED_SCORE_EXTENSIONS = [".json", ".txt"];
+const SUPPORTED_SCORE_EXTENSIONS = [".json", ".txt", ".skysheet"];
 
 export const MAX_NOTE_DURATION_MS = 60000;
 
-export type ScoreFileImportErrorCode =
-  | "emptyFile"
-  | "encryptedSongNotesDecryptFailed"
-  | "decryptedSongNotesInvalid"
-  | "invalidJson"
-  | "topLevelNotArray"
-  | "emptySongArray"
-  | "songNotObject"
-  | "songFieldInvalid"
-  | "songNotesInvalid"
-  | "noteNotObject"
-  | "noteTimeInvalid"
-  | "relativeTimeInvalid"
-  | "noteKeyInvalid"
-  | "formatVersionInvalid"
-  | "noteDurationInvalid";
-
-type ScoreFileImportErrorDetails = Record<string, string | number>;
-
-export class ScoreFileImportError extends Error {
-  code: ScoreFileImportErrorCode;
-  details: ScoreFileImportErrorDetails;
-
-  constructor(
-    code: ScoreFileImportErrorCode,
-    details: ScoreFileImportErrorDetails = {},
-  ) {
-    super(code);
-    this.name = "ScoreFileImportError";
-    this.code = code;
-    this.details = details;
-  }
-}
+export { ScoreFileImportError, type ScoreFileImportErrorCode };
 
 export function isSupportedScoreFileName(fileName: string) {
   const normalizedFileName = fileName.toLowerCase();
@@ -77,6 +53,10 @@ export function parseScoreFileContent(content: string): Song[] {
   }
 
   if (!Array.isArray(parsed)) {
+    if (isSkySheetSongCandidate(parsed)) {
+      return [parseSkySheetSong(parsed, 0)];
+    }
+
     throw new ScoreFileImportError("topLevelNotArray");
   }
 
@@ -84,7 +64,11 @@ export function parseScoreFileContent(content: string): Song[] {
     throw new ScoreFileImportError("emptySongArray");
   }
 
-  return parsed.map((song, songIndex) => validateSong(song, songIndex));
+  return parsed.map((song, songIndex) =>
+    isSkySheetSongCandidate(song)
+      ? parseSkySheetSong(song, songIndex)
+      : validateSong(song, songIndex),
+  );
 }
 
 export function parseScoreFileSongAtIndex(

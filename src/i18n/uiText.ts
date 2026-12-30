@@ -104,7 +104,7 @@ export const uiText = {
     },
     dragImport: {
       title: "拖放曲谱到这里",
-      description: "松开鼠标即可导入本地曲谱，支持 .json / .txt。",
+      description: "松开鼠标即可导入本地曲谱，支持 .json / .txt / .skysheet。",
       disabledDescription: "播放中不能导入曲谱，请先停止播放。",
     },
     workspace: {
@@ -124,7 +124,7 @@ export const uiText = {
       aria: "首页曲谱列表",
       emptyEyebrow: "曲谱列表",
       emptyTitle: "还没有导入曲谱",
-      emptyDescription: "从曲谱页面导入 JSON 或 TXT 曲谱文件后，它们会出现在这里。",
+      emptyDescription: "从曲谱页面导入 JSON、TXT 或 SkySheet 曲谱文件后，它们会出现在这里。",
       goToScore: "去导入曲谱",
       listEyebrow: "本次运行",
       listTitle: "已导入曲谱",
@@ -141,8 +141,8 @@ export const uiText = {
       importPickerFailed: "无法打开曲谱文件选择窗口，请重试。",
       importDisabledDescription: "播放中不能导入曲谱，请先停止播放。",
       importDescription:
-        "导入一个或多个 SkyStudio-style JSON / TXT 曲谱文件。",
-      importLabel: "导入 .json / .txt",
+        "导入一个或多个 SkyStudio-style JSON / TXT 或 SkySheet（.skysheet）曲谱文件。",
+      importLabel: "导入 .json / .txt / .skysheet",
       searchPlaceholder: "搜索曲谱",
       headerSearchOpen: "搜索曲谱",
       headerSearchClose: "收起搜索",
@@ -197,7 +197,7 @@ export const uiText = {
       tableTitle: "本地导入",
       emptyEyebrow: "暂无曲谱",
       emptyTitle: "还没有导入曲谱",
-      emptyDescription: "使用上方导入按钮选择 JSON 或 TXT 曲谱文件。",
+      emptyDescription: "使用上方导入按钮选择 JSON、TXT 或 SkySheet 曲谱文件。",
       likedEmptyTitle: "还没有喜欢的曲谱",
       likedEmptyDescription: "点击曲谱右侧的红心可以收藏到我喜欢。",
       playlistEmptyTitle: "歌单为空",
@@ -379,8 +379,8 @@ export const uiText = {
     },
     score: {
       panelTitle: "曲谱导入区",
-      panelDescription: "导入 SkyStudio-style JSON / TXT 曲谱文件作为预览来源。",
-      importLabel: "导入一个或多个 .json / .txt 曲谱文件",
+      panelDescription: "导入 SkyStudio-style JSON / TXT 或 SkySheet（.skysheet）曲谱文件作为预览来源。",
+      importLabel: "导入一个或多个 .json / .txt / .skysheet 曲谱文件",
       importedScoresAria: "已导入曲谱文件",
       importedScoresTitle: "已导入曲谱",
       emptyState: "导入曲谱文件开始。",
@@ -388,7 +388,7 @@ export const uiText = {
       selectStatus: "点击选择",
       bpm: "BPM",
       notes: "音符",
-      unsupportedFile: "只支持 .json 和 .txt 曲谱文件。",
+      unsupportedFile: "只支持 .json、.txt 和 .skysheet 曲谱文件。",
       importErrors: {
         emptyFile: "曲谱文件是空的。",
         encryptedSongNotesDecryptFailed:
@@ -410,6 +410,28 @@ export const uiText = {
           "第 {songIndex} 首曲谱的 formatVersion 无效。仅支持数字 1 或 2。",
         noteDurationInvalid:
           "曲谱“{songName}”里的第 {noteIndex} 个音符 duration 无效。必须是 0 到 60000 之间的正数毫秒。",
+        skysheetSongTypeUnsupported:
+          "SkySheet 曲谱数组中第 {songIndex} 项的类型“{songType}”暂不支持，仅支持 composed 与 recorded。",
+        skysheetAppUnsupported:
+          "SkySheet 曲谱“{songName}”来自“{appName}”，当前仅支持 Sky 曲谱。",
+        skysheetVersionUnsupported:
+          "SkySheet {songType} 曲谱“{songName}”的版本 v{version} 高于当前支持的 v{latestVersion}。",
+        skysheetFieldInvalid:
+          "SkySheet 曲谱“{songName}”的 {fieldName} 字段格式无效。",
+        skysheetColumnTempoInvalid:
+          "SkySheet 曲谱“{songName}”第 {columnIndex} 列的节拍倍率无效（仅支持 0–3）。",
+        skysheetTrackInvalid:
+          "SkySheet 曲谱“{songName}”的第 {trackIndex} 个轨道格式无效。",
+        skysheetNoteInvalid:
+          "SkySheet 曲谱“{songName}”第 {trackIndex} 个轨道中的第 {noteIndex} 个音符格式无效。",
+        skysheetLayerInvalid:
+          "SkySheet 曲谱“{songName}”第 {columnIndex} 列第 {noteIndex} 个音符的层信息无效。",
+        skysheetNoteUnmappable:
+          "SkySheet 曲谱“{songName}”第 {trackIndex} 个轨道第 {noteIndex} 个音符的音高 {pitch} 无法无损映射到 15 键。",
+        skysheetInstrumentUnsupported:
+          "旧版 SkySheet 曲谱“{songName}”的乐器“{instrumentName}”无法在当前 15 键模式下无损映射。",
+        skysheetNoteDurationUnsupported:
+          "SkySheet 曲谱“{songName}”中的音符时长 {durationMs} ms 超过 60000 ms 上限，无法无损导入。",
       },
     },
     playbackScorePreview: {
@@ -962,7 +984,7 @@ export const uiText = {
     dragImport: {
       title: "Drop scores here",
       description:
-        "Release to import local score files. Supports .json / .txt.",
+        "Release to import local score files. Supports .json / .txt / .skysheet.",
       disabledDescription:
         "Score import is disabled during playback. Stop playback first.",
     },
@@ -984,7 +1006,7 @@ export const uiText = {
       emptyEyebrow: "Score list",
       emptyTitle: "No scores imported yet",
       emptyDescription:
-        "Import JSON or TXT score files from the Score page and they will appear here.",
+        "Import JSON, TXT, or SkySheet score files from the Score page and they will appear here.",
       goToScore: "Go to Score import",
       listEyebrow: "Current session",
       listTitle: "Imported scores",
@@ -1001,8 +1023,8 @@ export const uiText = {
       importPickerFailed: "Could not open the score file picker. Please try again.",
       importDisabledDescription: "Stop playback before importing scores.",
       importDescription:
-        "Import one or more SkyStudio-style JSON / TXT score files.",
-      importLabel: "Import .json / .txt",
+        "Import one or more SkyStudio-style JSON / TXT or SkySheet (.skysheet) score files.",
+      importLabel: "Import .json / .txt / .skysheet",
       searchPlaceholder: "Search scores",
       headerSearchOpen: "Search scores",
       headerSearchClose: "Close search",
@@ -1057,7 +1079,7 @@ export const uiText = {
       tableTitle: "Local Imports",
       emptyEyebrow: "No scores",
       emptyTitle: "No scores imported yet",
-      emptyDescription: "Use the import button above to choose JSON or TXT score files.",
+      emptyDescription: "Use the import button above to choose JSON, TXT, or SkySheet score files.",
       likedEmptyTitle: "No liked scores yet",
       likedEmptyDescription: "Click the heart button on a score to add it to Liked.",
       playlistEmptyTitle: "Playlist is empty",
@@ -1246,8 +1268,8 @@ export const uiText = {
     score: {
       panelTitle: "Score import area",
       panelDescription:
-        "Import a SkyStudio-style JSON / TXT score file as the preview source.",
-      importLabel: "Import one or more .json / .txt score files",
+        "Import a SkyStudio-style JSON / TXT or SkySheet (.skysheet) score file as the preview source.",
+      importLabel: "Import one or more .json / .txt / .skysheet score files",
       importedScoresAria: "Imported score files",
       importedScoresTitle: "Imported scores",
       emptyState: "Import a score file to start.",
@@ -1255,7 +1277,7 @@ export const uiText = {
       selectStatus: "Click to select",
       bpm: "BPM",
       notes: "Notes",
-      unsupportedFile: "Only .json and .txt score files are supported.",
+      unsupportedFile: "Only .json, .txt, and .skysheet score files are supported.",
       importErrors: {
         emptyFile: "Score file is empty.",
         encryptedSongNotesDecryptFailed:
@@ -1281,6 +1303,28 @@ export const uiText = {
           "Song at index {songIndex} has an invalid formatVersion. Only the numbers 1 and 2 are supported.",
         noteDurationInvalid:
           'Note {noteIndex} in song "{songName}" has an invalid duration. It must be a positive number of milliseconds no greater than 60000.',
+        skysheetSongTypeUnsupported:
+          'Item {songIndex} in the SkySheet array has unsupported type "{songType}". Only composed and recorded songs are supported.',
+        skysheetAppUnsupported:
+          'SkySheet song "{songName}" is from "{appName}". Only Sky songs are supported.',
+        skysheetVersionUnsupported:
+          'SkySheet {songType} song "{songName}" uses v{version}, but this app only supports up to v{latestVersion}.',
+        skysheetFieldInvalid:
+          'SkySheet song "{songName}" has an invalid {fieldName} field.',
+        skysheetColumnTempoInvalid:
+          'SkySheet song "{songName}" has an invalid tempo changer at column {columnIndex}. Only 0–3 are supported.',
+        skysheetTrackInvalid:
+          'Track {trackIndex} in SkySheet song "{songName}" is invalid.',
+        skysheetNoteInvalid:
+          'Note {noteIndex} in track {trackIndex} of SkySheet song "{songName}" is invalid.',
+        skysheetLayerInvalid:
+          'Note {noteIndex} in column {columnIndex} of SkySheet song "{songName}" has an invalid layer value.',
+        skysheetNoteUnmappable:
+          'Note {noteIndex} in track {trackIndex} of SkySheet song "{songName}" has pitch {pitch}, which cannot be mapped losslessly to the 15-key layout.',
+        skysheetInstrumentUnsupported:
+          'Legacy SkySheet song "{songName}" uses instrument "{instrumentName}", which cannot be mapped losslessly to the 15-key layout.',
+        skysheetNoteDurationUnsupported:
+          'A note in SkySheet song "{songName}" lasts {durationMs} ms, exceeding the 60000 ms limit, so it cannot be imported losslessly.',
       },
     },
     playbackScorePreview: {

@@ -62,11 +62,13 @@ function expectImportError(content: string, code: ScoreFileImportErrorCode) {
 }
 
 describe("isSupportedScoreFileName", () => {
-  it("accepts json and txt files case-insensitively", () => {
+  it("accepts json, txt, and skysheet files case-insensitively", () => {
     expect(isSupportedScoreFileName("song.json")).toBe(true);
     expect(isSupportedScoreFileName("song.JSON")).toBe(true);
     expect(isSupportedScoreFileName("song.txt")).toBe(true);
     expect(isSupportedScoreFileName("song.TXT")).toBe(true);
+    expect(isSupportedScoreFileName("song.skysheet")).toBe(true);
+    expect(isSupportedScoreFileName("song.SKYSheet")).toBe(true);
   });
 
   it("rejects unsupported extensions", () => {
