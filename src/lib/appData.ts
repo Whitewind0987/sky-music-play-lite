@@ -235,9 +235,14 @@ export function buildPersistedAppData({
   const validCollectionSongIdSet = new Set(
     validCollectionSongIds ?? Array.from(validSongIds),
   );
+  // A missing built-in catalog is not evidence that the user deleted built-in
+  // songs, so keep unresolved built-in references instead of pruning them.
+  const keepUnknownBuiltInSongIds =
+    !containsBuiltInSongId(validCollectionSongIdSet);
   const sanitizedPlaylists = sanitizePlaylists(
     playlists,
     validCollectionSongIdSet,
+    keepUnknownBuiltInSongIds,
   );
 
   return {
@@ -257,7 +262,11 @@ export function buildPersistedAppData({
     library: {
       sorting: sanitizeLibrarySorting(librarySorting, sanitizedPlaylists, validCollectionSongIdSet),
       librarySongs: sanitizedLibrarySongs,
-      likedSongs: sanitizeLikedSongs(likedSongs, validCollectionSongIdSet),
+      likedSongs: sanitizeLikedSongs(
+        likedSongs,
+        validCollectionSongIdSet,
+        keepUnknownBuiltInSongIds,
+      ),
       ...(Object.keys(sanitizedLibrary.migrationFallbackSongs).length > 0
         ? {
             migrationFallbackSongs:
@@ -870,9 +879,32 @@ function isValidLocalSongId(value: unknown): value is string {
   );
 }
 
+function isKeptCollectionSongId(
+  songId: string,
+  validSongIds: Set<string> | null,
+  keepUnknownBuiltInSongIds: boolean,
+) {
+  return (
+    validSongIds === null ||
+    validSongIds.has(songId) ||
+    (keepUnknownBuiltInSongIds && songId.startsWith("builtin:"))
+  );
+}
+
+function containsBuiltInSongId(songIds: ReadonlySet<string>) {
+  for (const songId of songIds) {
+    if (songId.startsWith("builtin:")) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function sanitizeLikedSongs(
   rawLikedSongs: unknown,
   validSongIds: Set<string> | null,
+  keepUnknownBuiltInSongIds = false,
 ): LikedSongEntry[] {
   if (!Array.isArray(rawLikedSongs)) {
     return [];
@@ -884,7 +916,11 @@ function sanitizeLikedSongs(
     if (
       !isRecord(rawEntry) ||
       typeof rawEntry.songId !== "string" ||
-      (validSongIds !== null && !validSongIds.has(rawEntry.songId)) ||
+      !isKeptCollectionSongId(
+        rawEntry.songId,
+        validSongIds,
+        keepUnknownBuiltInSongIds,
+      ) ||
       seenSongIds.has(rawEntry.songId)
     ) {
       return nextEntries;
@@ -903,6 +939,7 @@ function sanitizeLikedSongs(
 function sanitizePlaylists(
   rawPlaylists: unknown,
   validSongIds: Set<string> | null,
+  keepUnknownBuiltInSongIds = false,
 ): UserPlaylist[] {
   if (!Array.isArray(rawPlaylists)) {
     return [];
@@ -923,7 +960,11 @@ function sanitizePlaylists(
             rawPlaylist.songIds.filter(
               (songId): songId is string =>
                 typeof songId === "string" &&
-                (validSongIds === null || validSongIds.has(songId)),
+                isKeptCollectionSongId(
+                  songId,
+                  validSongIds,
+                  keepUnknownBuiltInSongIds,
+                ),
             ),
           ),
         )

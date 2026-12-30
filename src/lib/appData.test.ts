@@ -251,6 +251,46 @@ describe("buildPersistedAppData", () => {
     expect(result.library.selectedSongIndex).toBe(1);
   });
 
+  it("keeps built-in collection references when the built-in catalog is unavailable", () => {
+    const saved = buildMinimalPersistedAppData({
+      librarySongs: [createLocalLibrarySong("local-1")],
+      likedSongs: [
+        { likedAt: 10, songId: "local-1" },
+        { likedAt: 11, songId: "builtin:missing:0" },
+      ],
+      playlists: [
+        createPlaylist("playlist-a", [
+          "builtin:missing:0",
+          "deleted-local",
+        ]),
+      ],
+      selectedPlaylistId: "playlist-a",
+    });
+
+    expect(saved.library.likedSongs).toEqual([
+      { likedAt: 10, songId: "local-1" },
+      { likedAt: 11, songId: "builtin:missing:0" },
+    ]);
+    expect(saved.library.playlists[0]?.songIds).toEqual([
+      "builtin:missing:0",
+    ]);
+  });
+
+  it("prunes stale built-in collection references when the catalog is available", () => {
+    const saved = buildMinimalPersistedAppData({
+      librarySongs: [createLocalLibrarySong("local-1")],
+      likedSongs: [
+        { likedAt: 10, songId: "builtin:present:0" },
+        { likedAt: 11, songId: "builtin:stale:0" },
+      ],
+      validCollectionSongIds: ["local-1", "builtin:present:0"],
+    });
+
+    expect(saved.library.likedSongs).toEqual([
+      { likedAt: 10, songId: "builtin:present:0" },
+    ]);
+  });
+
   it("persists normal local metadata without songNotes", () => {
     const song = createLocalLibrarySong("local-1");
 
