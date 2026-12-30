@@ -147,6 +147,49 @@ describe("buildPersistedAppData", () => {
     expect(appDataVersion).toBe(3);
   });
 
+  it("defaults missing play counts to zero and round-trips counts by song ID", () => {
+    const saved = buildMinimalPersistedAppData({
+      playCounts: {
+        "builtin:alpha:0": 3,
+        "local-alpha": 1,
+      },
+    });
+
+    expect(saved.library.playCounts).toEqual({
+      "builtin:alpha:0": 3,
+      "local-alpha": 1,
+    });
+    expect(
+      sanitizePersistedAppData(JSON.parse(JSON.stringify(saved)))?.library
+        .playCounts,
+    ).toEqual(saved.library.playCounts);
+
+    const oldData = JSON.parse(JSON.stringify(saved));
+    delete oldData.library.playCounts;
+    const restored = sanitizePersistedAppData(oldData);
+    expect(restored?.library.playCounts).toEqual({});
+  });
+
+  it("keeps play counts out of songs and keyed by ID across a JSON round trip", () => {
+    const songs = [
+      createLocalLibrarySong("local-a"),
+      createLocalLibrarySong("local-b"),
+    ];
+    const saved = buildMinimalPersistedAppData({
+      librarySongs: songs,
+      playCounts: { "local-a": 2, "local-b": 5 },
+    });
+    const restored = sanitizePersistedAppData(JSON.parse(JSON.stringify(saved)));
+
+    expect(restored?.library.playCounts).toEqual({
+      "local-a": 2,
+      "local-b": 5,
+    });
+    expect(JSON.stringify(restored?.library.librarySongs)).not.toContain(
+      "playCount",
+    );
+  });
+
   it("persists a normalized custom accent color", () => {
     expect(
       buildMinimalPersistedAppData({ accentColor: "#12ABEF" }).accentColor,

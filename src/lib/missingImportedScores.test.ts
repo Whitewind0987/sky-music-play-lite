@@ -203,6 +203,7 @@ describe("missing imported score cleanup", () => {
       library: {
         librarySongs: [createLocalSong("local-1"), createLocalSong("local-2")],
         likedSongs: [{ likedAt: 1, songId: "local-1" }],
+        playCounts: { "local-1": 2, "local-2": 1 },
         playlists: [createPlaylist(["local-1", "local-2"])],
         selectedLibraryCategory: "local-imports",
         selectedPlaylistId: null,
@@ -215,6 +216,7 @@ describe("missing imported score cleanup", () => {
       "local-2",
     ]);
     expect(result.library.likedSongs).toEqual([]);
+    expect(result.library.playCounts).toEqual({ "local-2": 1 });
     expect(result.library.playlists[0]?.songIds).toEqual(["local-2"]);
     expect(result.library.selectedSongIndex).toBe(0);
   });

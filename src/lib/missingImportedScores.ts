@@ -6,6 +6,7 @@ import type {
   UserPlaylist,
 } from "../types/library";
 import type { PersistedAppData } from "../types/appData";
+import { removePlayCounts } from "./playbackCounts";
 import type { ImportedScoreFileMetadata } from "./tauriApi";
 
 type MissingImportedScoresCleanupInput = {
@@ -195,6 +196,10 @@ export function cleanupMissingImportedScoresFromPersistedLibrary({
       ...library,
       librarySongs: cleanup.localLibrarySongs,
       likedSongs: cleanup.likedSongs,
+      playCounts: removePlayCounts(
+        library.playCounts,
+        cleanup.removedSongIds,
+      ),
       ...(Object.keys(cleanup.migrationFallbackSongs).length > 0
         ? { migrationFallbackSongs: cleanup.migrationFallbackSongs }
         : { migrationFallbackSongs: undefined }),

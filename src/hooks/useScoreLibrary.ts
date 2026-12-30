@@ -77,6 +77,7 @@ import type {
   BuiltInLibrarySong,
   LibrarySong,
   LibrarySongId,
+  LibrarySongPlayCounts,
   LikedSongEntry,
   LocalLibrarySong,
   LocalLibraryGroup,
@@ -97,6 +98,10 @@ import {
   getIsScoreUpgradeInProgress as readScoreUpgradeInProgress,
   runWithScoreUpgradeInProgress,
 } from "../lib/scoreUpgradeOperation";
+import {
+  incrementPlayCount,
+  removePlayCounts,
+} from "../lib/playbackCounts";
 
 type UseScoreLibraryOptions = {
   appendLog: (entry: string) => void;
@@ -150,6 +155,9 @@ export function useScoreLibrary({
     useState<MigrationFallbackSongs>({});
   const [likedSongs, setLikedSongs] = useState<LikedSongEntry[]>([]);
   const likedSongsRef = useRef<LikedSongEntry[]>([]);
+  const [playCountsBySongId, setPlayCountsBySongId] =
+    useState<LibrarySongPlayCounts>({});
+  const playCountsRef = useRef<LibrarySongPlayCounts>({});
   const [playlists, setPlaylists] = useState<UserPlaylist[]>([]);
   const playlistsRef = useRef<UserPlaylist[]>([]);
   const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(
@@ -243,6 +251,7 @@ export function useScoreLibrary({
     playlists,
     setPlaylists,
     likedSongs,
+    playCountsBySongId,
     searchQuery,
     deferredQuery: deferredSearchQuery,
     catalogReady: hasLoadedBuiltInSongs,
@@ -389,6 +398,10 @@ export function useScoreLibrary({
   useEffect(() => {
     likedSongsRef.current = likedSongs;
   }, [likedSongs]);
+
+  useEffect(() => {
+    playCountsRef.current = playCountsBySongId;
+  }, [playCountsBySongId]);
 
   useEffect(() => {
     playlistsRef.current = playlists;
@@ -715,6 +728,21 @@ export function useScoreLibrary({
     );
   }
 
+  function handlePlaybackCompleted(songId: LibrarySongId) {
+    if (!librarySongsRef.current.some((song) => song.id === songId)) {
+      return;
+    }
+
+    setPlayCountsBySongId((currentCounts) => {
+      const nextCounts = incrementPlayCount(currentCounts, songId);
+
+      if (nextCounts !== currentCounts) {
+        playCountsRef.current = nextCounts;
+      }
+      return nextCounts;
+    });
+  }
+
   function handleAddSongsToLiked(songIds: LibrarySongId[]) {
     const selected = new Set(songIds);
     const validIds = librarySongsRef.current.filter(song => selected.has(song.id)).map(song => song.id);
@@ -881,6 +909,11 @@ export function useScoreLibrary({
         delete nextFallbackSongs[librarySong.id];
         migrationFallbackSongsRef.current = nextFallbackSongs;
         setMigrationFallbackSongs(nextFallbackSongs);
+        const nextPlayCounts = removePlayCounts(playCountsRef.current, [
+          librarySong.id,
+        ]);
+        playCountsRef.current = nextPlayCounts;
+        setPlayCountsBySongId(nextPlayCounts);
         const removedCollections = removeSongFromAllCollections({
           likedSongs: likedSongsRef.current,
           playlists: playlistsRef.current,
@@ -1167,6 +1200,12 @@ export function useScoreLibrary({
     setMigrationFallbackSongs(cleanup.migrationFallbackSongs);
     setLikedSongs(cleanup.likedSongs);
     setPlaylists(cleanup.playlists);
+    const nextPlayCounts = removePlayCounts(
+      playCountsRef.current,
+      cleanup.removedSongIds,
+    );
+    playCountsRef.current = nextPlayCounts;
+    setPlayCountsBySongId(nextPlayCounts);
 
     if (cleanup.selectedSongId !== selectedSongIdRef.current) {
       updateSelectedSongId(cleanup.selectedSongId);
@@ -1211,12 +1250,14 @@ export function useScoreLibrary({
 
     migrationFallbackSongsRef.current = nextFallbackSongs;
     likedSongsRef.current = library.likedSongs;
+    playCountsRef.current = library.playCounts;
     playlistsRef.current = library.playlists;
     selectedSongIdRef.current = nextSelectedSongId;
     clearAllLocalSongLoading();
     setLocalLibrarySongs(nextLocalLibrarySongs);
     setMigrationFallbackSongs(nextFallbackSongs);
     setLikedSongs(library.likedSongs);
+    setPlayCountsBySongId(library.playCounts);
     setPlaylists(library.playlists);
     librarySorting.applyPreferences(library.sorting, library.playlists);
     setSelectedPlaylistId(nextSelectedPlaylistId);
@@ -1519,6 +1560,7 @@ export function useScoreLibrary({
     handleExportLocalSong,
     handleMoveLocalSong,
     handleMoveLocalSongs,
+    handlePlaybackCompleted,
     handleImportScoreFiles,
     handleLibraryCategoryChange,
     handleLocateSelectedSong,
@@ -1544,6 +1586,7 @@ export function useScoreLibrary({
     likedSongs,
     localLibrarySongs,
     locateScoreRequest,
+    playCountsBySongId,
     pagedVisibleLibraryItems,
     persistedSelectedSongIndex,
     playlists,

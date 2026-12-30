@@ -252,6 +252,7 @@ function App() {
     isShuffleEnabled: previewPlayback.isShuffleEnabled,
     keyMapping,
     noteIntervalDelayMs: previewPlayback.noteIntervalDelayMs,
+    onPlaybackCompleted: scoreLibrary.handlePlaybackCompleted,
     playbackMode: previewPlayback.playbackMode,
     playbackSpeed: previewPlayback.playbackSpeed,
     peekNextQueueItemAfterCurrent:
@@ -323,6 +324,7 @@ function App() {
     likedSongs: scoreLibrary.likedSongs,
     migrationFallbackSongs: scoreLibrary.migrationFallbackSongs,
     noteIntervalDelayMs: previewPlayback.noteIntervalDelayMs,
+    playCountsBySongId: scoreLibrary.playCountsBySongId,
     playbackMode: previewPlayback.playbackMode,
     playbackShortcuts: playbackShortcutsController.playbackShortcuts,
     playbackSpeed: previewPlayback.playbackSpeed,
@@ -894,6 +896,7 @@ function App() {
           }
           isBuiltInSongLoading={scoreLibrary.isBuiltInSongLoading}
           isLocalSongExporting={scoreLibrary.isLocalSongExporting}
+          playCountsBySongId={scoreLibrary.playCountsBySongId}
           text={text.library}
         />
       );

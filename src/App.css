@@ -1559,14 +1559,14 @@ button {
 }
 
 .library-table {
-  --library-columns: 40px minmax(0, 1fr) 104px 40px 56px;
+  --library-columns: 40px minmax(0, 1fr) 104px 40px 64px 56px;
   min-width: 0;
   display: grid;
   gap: 0;
 }
 
 .library-table.is-single-source {
-  --library-columns: 40px minmax(0, 1fr) 40px 56px;
+  --library-columns: 40px minmax(0, 1fr) 40px 64px 56px;
 }
 
 .library-table-header,
@@ -1779,6 +1779,7 @@ button {
 .library-song-title-text,
 .library-song-source,
 .library-song-liked,
+.library-song-play-count,
 .library-song-duration {
   min-width: 0;
   overflow: hidden;
@@ -1791,6 +1792,7 @@ button {
 }
 
 .library-song-source,
+.library-song-play-count,
 .library-song-duration {
   font-size: 13px;
 }
@@ -1869,8 +1871,13 @@ button {
   line-height: 1.2;
 }
 
+.library-song-play-count,
 .library-song-duration {
   font-variant-numeric: tabular-nums;
+}
+
+.library-song-play-count {
+  text-align: right;
 }
 
 .library-song-liked {
@@ -5455,11 +5462,11 @@ button {
   }
 
   .library-table {
-    --library-columns: 32px minmax(0, 1fr) 80px 32px 44px;
+    --library-columns: 32px minmax(0, 1fr) 80px 32px 48px 44px;
   }
 
   .library-table.is-single-source {
-    --library-columns: 32px minmax(0, 1fr) 32px 44px;
+    --library-columns: 32px minmax(0, 1fr) 32px 48px 44px;
   }
 
   .library-table-header,
@@ -5677,11 +5684,11 @@ button {
   }
 
   .library-table {
-    --library-columns: 28px minmax(0, 1fr) 52px 28px 40px;
+    --library-columns: 28px minmax(0, 1fr) 52px 28px 40px 40px;
   }
 
   .library-table.is-single-source {
-    --library-columns: 28px minmax(0, 1fr) 28px 40px;
+    --library-columns: 28px minmax(0, 1fr) 28px 40px 40px;
   }
 
   .library-table-header,

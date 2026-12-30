@@ -76,6 +76,20 @@ describe("automatic library display sorting", () => {
     expect(ids(sortLibraryItems(items, "duration-desc"))).toEqual(["long", "medium", "short"]);
   });
 
+  it("sorts local and built-in play counts with zero for songs without a count", () => {
+    const items = [builtIn("builtin:few"), item("many"), builtIn("builtin:zero"), item("some")];
+    const playCounts = {
+      many: 7,
+      some: 2,
+      "builtin:few": 1,
+    };
+
+    expect(ids(sortLibraryItems(items, "play-count-desc", [], [], "local-imports", playCounts)))
+      .toEqual(["many", "some", "builtin:few", "builtin:zero"]);
+    expect(ids(sortLibraryItems(items, "play-count-asc", [], [], "local-imports", playCounts)))
+      .toEqual(["builtin:zero", "builtin:few", "some", "many"]);
+  });
+
   it("keeps unknown metadata last in both directions", () => {
     const items = [builtIn("unknown"), builtIn("known", 50)];
     expect(ids(sortLibraryItems(items, "duration-asc"))).toEqual(["known", "unknown"]);

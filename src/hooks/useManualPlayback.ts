@@ -47,6 +47,7 @@ type UseManualPlaybackOptions = {
   invalidatePlaybackPlan: (cacheKey: PreparedPlaybackPlanCacheKey) => void;
   isSongAvailable: (songId: LibrarySongId) => boolean;
   onLifecycleInvalidated?: () => void;
+  onPlaybackCompleted?: (songId: LibrarySongId) => void;
   outputMode: ManualPlaybackOutputMode;
   showNotice?: (message: string) => void;
   targetWindowCompatibilityProfile: TargetWindowCompatibilityProfile;
@@ -72,6 +73,7 @@ export function useManualPlayback({
   invalidatePlaybackPlan,
   isSongAvailable,
   onLifecycleInvalidated,
+  onPlaybackCompleted,
   outputMode,
   showNotice,
   targetWindowCompatibilityProfile,
@@ -145,10 +147,14 @@ export function useManualPlayback({
       activeSessionIdRef.current = null;
       onLifecycleInvalidatedRef.current?.();
       if (payload.type === "finished") {
+        const completedSongId = manualSongIdRef.current;
         updateProgress(
           manualProgressFromFinishedEvent(payload.progress, progressRef.current),
         );
         updateState("finished");
+        if (completedSongId !== null) {
+          onPlaybackCompleted?.(completedSongId);
+        }
         return;
       }
 
@@ -160,7 +166,14 @@ export function useManualPlayback({
       appendLog(notice);
       showNotice?.(notice);
     },
-    [appendLog, showNotice, text.logs.manualPlaybackFailed, updateProgress, updateState],
+    [
+      appendLog,
+      onPlaybackCompleted,
+      showNotice,
+      text.logs.manualPlaybackFailed,
+      updateProgress,
+      updateState,
+    ],
   );
 
   eventHandlerRef.current = (payload) => {

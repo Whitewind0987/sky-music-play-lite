@@ -5,6 +5,7 @@
 import type { Song } from "./score";
 
 export type LibrarySongId = string;
+export type LibrarySongPlayCounts = Record<LibrarySongId, number>;
 export type LibrarySongSource = "built-in" | "local-import";
 export type LocalLibraryGroup = "imported" | "converted";
 

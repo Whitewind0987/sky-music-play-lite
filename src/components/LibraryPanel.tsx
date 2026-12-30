@@ -45,6 +45,7 @@ import {
 } from "../lib/libraryPagination";
 import { calculateCenteredScrollTop } from "../lib/libraryScroll";
 import { getLibraryPlaybackIndicator } from "../lib/libraryPlaybackPresentation";
+import { getPlayCount } from "../lib/playbackCounts";
 import type { ManualPlaybackUiState } from "../lib/manualPlaybackState";
 import type { PlaybackState } from "../types/playback";
 import type { V1ToV2ConversionOptions } from "../lib/v1ToV2Conversion";
@@ -56,6 +57,7 @@ import type {
   AddSongToPlaylistResult,
   LibrarySongId,
   LibrarySongListItem,
+  LibrarySongPlayCounts,
   LocalLibraryGroup,
   UserPlaylist,
 } from "../types/library";
@@ -136,6 +138,7 @@ type LibraryPanelProps = {
   onV1ToV2UpgradePreferencesChange: (
     preferences: V1ToV2UpgradePreferences,
   ) => void;
+  playCountsBySongId?: LibrarySongPlayCounts;
   playlists: UserPlaylist[];
   searchQuery: string;
   selectedCategory: LibraryCategoryId;
@@ -905,6 +908,7 @@ function LibrarySongTable({
   emptyTitle,
   isBuiltInSongLoading,
   isLocalSongExporting,
+  playCountsBySongId,
   selectedCategory,
   selectedPlaylist,
   selectedSongIndex,
@@ -937,6 +941,7 @@ function LibrarySongTable({
   | "selectedSongIndex"
   | "isBuiltInSongLoading"
   | "isLocalSongExporting"
+  | "playCountsBySongId"
   | "text"
 > & {
   emptyDescription: string;
@@ -1052,6 +1057,7 @@ function LibrarySongTable({
         <span>{text.columns.title}</span>
         {showSource ? <span>{text.columns.source}</span> : null}
         <span>{text.columns.liked}</span>
+        <span>{text.columns.playCount}</span>
         <span>{text.columns.duration}</span>
       </div>
       <div className="library-table-body">
@@ -1060,6 +1066,10 @@ function LibrarySongTable({
           const pointerAnchor = openActionMenuSongId === librarySong.id && contextMenuPosition?.songId === librarySong.id
             ? contextMenuPosition : null;
           const songName = getLibrarySongName(librarySong);
+          const playCount = getPlayCount(
+            playCountsBySongId ?? {},
+            librarySong.id,
+          );
           const isSelected = selectedSongIndex === songIndex;
           const isLoading = isBuiltInSongLoading(librarySong.id);
           const playbackIndicator = getLibraryPlaybackIndicator({
@@ -1395,6 +1405,12 @@ function LibrarySongTable({
                   <HeartIcon isLiked={item.isLiked} />
                 </button>
               </span>
+              <span
+                className="library-song-play-count"
+                title={`${text.columns.playCount}: ${playCount}`}
+              >
+                {playCount}
+              </span>
               <span className="library-song-duration">{duration}</span>
             </div>
           );
@@ -1456,6 +1472,7 @@ export function LibraryPanel({
   onSearchToolbarVisibilityChange,
   onSelectSong,
   onToggleLiked,
+  playCountsBySongId,
   playlists,
   searchQuery,
   selectedCategory,
@@ -1772,6 +1789,7 @@ export function LibraryPanel({
             selectedSongIndex={selectedSongIndex}
             text={text}
             isLocalSongExporting={isLocalSongExporting}
+            playCountsBySongId={playCountsBySongId}
             openActionMenuSongId={openActionMenuSongId}
           />
         )}

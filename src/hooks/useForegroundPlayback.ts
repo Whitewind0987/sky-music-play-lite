@@ -10,6 +10,7 @@ import { resolveForegroundPlaybackBeforeHandoff } from "../lib/foregroundPlaybac
 import { formatText } from "../lib/formatText";
 import { getLibrarySongName } from "../lib/libraryCollections";
 import { decidePlaybackFinish } from "../lib/playbackFlow";
+import { reportNaturalPlaybackCompletion } from "../lib/playbackCounts";
 import { prepareWarmPlaybackPlan } from "../lib/warmPlaybackPreparation";
 import { isPreparedPlaybackPlanUnavailableError } from "../lib/preparedPlaybackPlanErrors";
 import type { PreviewPlaybackProgress } from "../lib/playbackScheduler";
@@ -58,6 +59,7 @@ type UseForegroundPlaybackOptions = {
   isShuffleEnabled: boolean;
   noteIntervalDelayMs: NoteIntervalDelayMs;
   onBeforeStart: () => void;
+  onPlaybackCompleted?: (songId: LibrarySongId) => void;
   peekNextQueueItemAfterCurrent: (currentSongIndex: number, songCount: number) => PlaybackQueueItem | null;
   playbackMode: PlaybackMode;
   playbackSpeed: PlaybackSpeed;
@@ -90,6 +92,7 @@ export function useForegroundPlayback({
   isShuffleEnabled,
   noteIntervalDelayMs,
   onBeforeStart,
+  onPlaybackCompleted,
   peekNextQueueItemAfterCurrent,
   playbackMode,
   playbackSpeed,
@@ -649,11 +652,17 @@ export function useForegroundPlayback({
       // Let the accepted start commit its queue update before handling completion.
       window.setTimeout(() => {
         const context = foregroundPlaybackContextRef.current;
-        if (context?.sessionId !== payload.sessionId ||
-            completedForegroundSessionIdsRef.current.has(payload.sessionId)) {
+        if (
+          context?.sessionId !== payload.sessionId ||
+          !reportNaturalPlaybackCompletion({
+            completedSessionIds: completedForegroundSessionIdsRef.current,
+            onCompleted: onPlaybackCompleted,
+            sessionId: payload.sessionId,
+            songId: context.songId,
+          })
+        ) {
           return;
         }
-        completedForegroundSessionIdsRef.current.add(payload.sessionId);
         resetForegroundPlayback("finished");
         handleForegroundPlaybackFinished(context.songId, context.song);
       }, 0);

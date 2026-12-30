@@ -39,6 +39,7 @@ function createAppData(): PersistedAppData {
     keyMapping: defaultKeyMapping,
     language: "zh-CN",
     library: {
+      playCounts: { "local-1": 2 },
       librarySongs: [
         {
           id: "local-1",

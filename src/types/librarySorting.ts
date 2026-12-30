@@ -1,6 +1,6 @@
 export const librarySortModes = [
   "custom", "name-asc", "name-desc", "added-desc", "added-asc",
-  "duration-asc", "duration-desc",
+  "duration-asc", "duration-desc", "play-count-desc", "play-count-asc",
 ] as const;
 
 export type LibrarySortMode = (typeof librarySortModes)[number];

@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import type { LibraryCategoryId } from "../components/AppShell";
-import type { LibrarySongListItem, LikedSongEntry, UserPlaylist } from "../types/library";
+import type {
+  LibrarySongListItem,
+  LibrarySongPlayCounts,
+  LikedSongEntry,
+  UserPlaylist,
+} from "../types/library";
 import {
   librarySortModes,
   type LibraryDropPosition,
@@ -11,6 +16,7 @@ import {
 } from "../types/librarySorting";
 import { getLibrarySongName, getLibrarySongRawDurationMs } from "./libraryCollections";
 import { getLibrarySongCategory } from "./libraryGroups";
+import { getPlayCount } from "./playbackCounts";
 
 const nameCollator = new Intl.Collator("zh-CN", { sensitivity: "base", numeric: true });
 const categories = new Set(["built-in", "local-imports", "converted", "liked"]);
@@ -88,6 +94,7 @@ export function sortLibraryItems(
   customOrder: readonly string[] = [],
   likedSongs: readonly LikedSongEntry[] = [],
   category: LibraryCategoryId = "local-imports",
+  playCounts: LibrarySongPlayCounts = {},
 ): LibrarySongListItem[] {
   if (mode === "custom") {
     const byId = new Map(items.map(item => [item.librarySong.id, item]));
@@ -102,6 +109,8 @@ export function sortLibraryItems(
       ? category === "liked" ? likedAt.get(item.librarySong.id) : item.librarySong.importedAt
       : mode.startsWith("duration-")
         ? getSortDuration(item)
+        : mode.startsWith("play-count-")
+          ? getPlayCount(playCounts, item.librarySong.id)
         : undefined,
   }));
   const direction = mode.endsWith("desc") ? -1 : 1;

@@ -48,6 +48,7 @@ import {
 } from "./playbackShortcuts";
 import type {
   LikedSongEntry,
+  LibrarySongPlayCounts,
   LocalLibrarySong,
   LocalSongMetadata,
   MigrationFallbackSongs,
@@ -64,6 +65,7 @@ import { defaultAccentColor, normalizeAccentColor } from "./accentColor";
 import { defaultUiScale, normalizeUiScale, type UiScale } from "./uiScale";
 import { sanitizeLibrarySorting } from "./librarySorting";
 import type { LibrarySortingPreferences } from "../types/librarySorting";
+import { sanitizePlayCounts } from "./playbackCounts";
 
 const languageCodes: LanguageCode[] = ["zh-CN", "en-US"];
 const libraryCategoryIds: LibraryCategoryId[] = [
@@ -145,6 +147,7 @@ export function sanitizePersistedAppData(
     keyMapping: sanitizeKeyMapping(rawData.keyMapping),
     language: sanitizeEnum(rawData.language, languageCodes, "zh-CN"),
     library: {
+      playCounts: sanitizePlayCounts(rawLibrary.playCounts),
       sorting: sanitizeLibrarySorting(rawLibrary.sorting, playlists),
       librarySongs,
       likedSongs,
@@ -186,6 +189,7 @@ export function buildPersistedAppData({
   language,
   migrationFallbackSongs = {},
   noteIntervalDelayMs,
+  playCounts = {},
   playbackMode,
   playbackShortcuts,
   playbackSpeed,
@@ -212,6 +216,7 @@ export function buildPersistedAppData({
   language: LanguageCode;
   migrationFallbackSongs?: MigrationFallbackSongs;
   noteIntervalDelayMs: number;
+  playCounts?: LibrarySongPlayCounts;
   playbackMode: PlaybackMode;
   playbackShortcuts: PlaybackShortcuts;
   playbackSpeed: number;
@@ -260,6 +265,7 @@ export function buildPersistedAppData({
     keyMapping: sanitizeKeyMapping(keyMapping),
     language,
     library: {
+      playCounts: sanitizePlayCounts(playCounts),
       sorting: sanitizeLibrarySorting(librarySorting, sanitizedPlaylists, validCollectionSongIdSet),
       librarySongs: sanitizedLibrarySongs,
       likedSongs: sanitizeLikedSongs(

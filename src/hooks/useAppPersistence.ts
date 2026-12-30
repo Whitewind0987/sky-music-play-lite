@@ -51,6 +51,7 @@ import type {
 import type { PlaybackShortcuts } from "../types/playbackShortcuts";
 import type {
   LikedSongEntry,
+  LibrarySongPlayCounts,
   LocalLibrarySong,
   MigrationFallbackSongs,
   UserPlaylist,
@@ -99,6 +100,7 @@ type UseAppPersistenceOptions = {
   likedSongs: LikedSongEntry[];
   migrationFallbackSongs: MigrationFallbackSongs;
   noteIntervalDelayMs: NoteIntervalDelayMs;
+  playCountsBySongId: LibrarySongPlayCounts;
   playbackMode: PlaybackMode;
   playbackShortcuts: PlaybackShortcuts;
   playbackSpeed: PlaybackSpeed;
@@ -201,6 +203,7 @@ export function useAppPersistence({
   likedSongs,
   migrationFallbackSongs,
   noteIntervalDelayMs,
+  playCountsBySongId,
   playbackMode,
   playbackShortcuts,
   playbackSpeed,
@@ -270,6 +273,7 @@ export function useAppPersistence({
       likedSongs,
       migrationFallbackSongs,
       noteIntervalDelayMs,
+      playCounts: playCountsBySongId,
       playbackMode,
       playbackShortcuts,
       playbackSpeed,
@@ -622,6 +626,7 @@ export function useAppPersistence({
     likedSongs,
     migrationFallbackSongs,
     noteIntervalDelayMs,
+    playCountsBySongId,
     playbackMode,
     playbackShortcuts,
     playbackSpeed,

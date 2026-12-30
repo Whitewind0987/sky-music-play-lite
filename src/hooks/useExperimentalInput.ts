@@ -29,6 +29,7 @@ import {
 import { isPreparedPlaybackPlanUnavailableError } from "../lib/preparedPlaybackPlanErrors";
 import { PreparationCancelledError } from "../lib/playbackPreparationScheduler";
 import { decidePlaybackFinish } from "../lib/playbackFlow";
+import { reportNaturalPlaybackCompletion } from "../lib/playbackCounts";
 import { prepareWarmPlaybackPlan } from "../lib/warmPlaybackPreparation";
 import {
   connectionLifecycleKind,
@@ -112,6 +113,7 @@ type UseExperimentalInputOptions = {
   keyMapping: KeyMapping;
   getSongIdentityForPlayback: (songIndex: number) => string | null;
   noteIntervalDelayMs: NoteIntervalDelayMs;
+  onPlaybackCompleted?: (songId: LibrarySongId) => void;
   playbackMode: PlaybackMode;
   playbackSpeed: PlaybackSpeed;
   peekNextQueueItemAfterCurrent: (currentSongIndex: number, songCount: number) => PlaybackQueueItem | null;
@@ -152,6 +154,7 @@ export function useExperimentalInput({
   isShuffleEnabled,
   keyMapping,
   noteIntervalDelayMs,
+  onPlaybackCompleted,
   playbackMode,
   playbackSpeed,
   peekNextQueueItemAfterCurrent,
@@ -173,6 +176,7 @@ export function useExperimentalInput({
     Map<number, BackgroundPlaybackEventPayload[]>
   >(new Map());
   const activeBackgroundSessionIdRef = useRef<number | null>(null);
+  const completedBackgroundSessionIdsRef = useRef(new Set<number>());
   const backgroundHandoffTokenRef = useRef(0);
   const isBackgroundHandoffPendingRef = useRef(false);
   const playbackOwnershipTransitionRef = useRef(false);
@@ -290,6 +294,7 @@ export function useExperimentalInput({
       librarySongsRef.current.some((song) => song.id === songId),
     onLifecycleInvalidated: () =>
       manualStepHoldControllerRef.current?.cancel(),
+    onPlaybackCompleted,
     outputMode:
       experimentalInputMode === "foreground" ? "foreground" : "target-window",
     showNotice,
@@ -333,6 +338,7 @@ export function useExperimentalInput({
       stopPreviewPlayback();
       stopExperimentalPlayback({ logStopped: false });
     },
+    onPlaybackCompleted,
     playbackMode,
     playbackSpeed,
     resolveSongForPlayback,
@@ -1937,6 +1943,16 @@ export function useExperimentalInput({
         if (context?.sessionId !== payload.sessionId) return;
         if (isBackgroundHandoffPendingRef.current) {
           handleBackgroundPlaybackEvent(payload);
+          return;
+        }
+        if (
+          !reportNaturalPlaybackCompletion({
+            completedSessionIds: completedBackgroundSessionIdsRef.current,
+            onCompleted: onPlaybackCompleted,
+            sessionId: payload.sessionId,
+            songId: context.songId,
+          })
+        ) {
           return;
         }
         handleExperimentalPlaybackFinished(context.songId, context.song);

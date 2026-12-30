@@ -21,6 +21,7 @@ import type { PlaybackShortcuts } from "./playbackShortcuts";
 import type { V1ToV2UpgradePreferences } from "./v1ToV2Upgrade";
 import type {
   LikedSongEntry,
+  LibrarySongPlayCounts,
   LocalLibrarySong,
   MigrationFallbackSongs,
   UserPlaylist,
@@ -53,6 +54,7 @@ export type PersistedAppData = {
   keyMapping: KeyMapping;
   language: LanguageCode;
   library: {
+    playCounts: LibrarySongPlayCounts;
     sorting?: LibrarySortingPreferences;
     librarySongs: LocalLibrarySong[];
     likedSongs: LikedSongEntry[];
