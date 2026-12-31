@@ -4,6 +4,7 @@
 import type { PreviewAudioPreferences } from "../lib/previewAudioPreferences";
 import type { LibraryCategoryId } from "../components/AppShell";
 import type { UiScale } from "../lib/uiScale";
+import type { ThemeMode } from "../lib/theme";
 import type { LibrarySortingPreferences } from "./librarySorting";
 import type { LanguageCode } from "../i18n/uiText";
 import type {
@@ -70,6 +71,7 @@ export type PersistedAppData = {
     playbackMode: PlaybackMode;
     playbackSpeed: PlaybackSpeed;
   };
+  themeMode: ThemeMode;
   uiScale?: UiScale;
   v1ToV2UpgradePreferences: V1ToV2UpgradePreferences;
 };

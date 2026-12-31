@@ -64,6 +64,11 @@ import { defaultAccentColor, normalizeAccentColor } from "./accentColor";
 import { defaultUiScale, normalizeUiScale, type UiScale } from "./uiScale";
 import { sanitizeLibrarySorting } from "./librarySorting";
 import type { LibrarySortingPreferences } from "../types/librarySorting";
+import {
+  defaultThemeMode,
+  normalizeThemeMode,
+  type ThemeMode,
+} from "./theme";
 
 const languageCodes: LanguageCode[] = ["zh-CN", "en-US"];
 const libraryCategoryIds: LibraryCategoryId[] = [
@@ -165,6 +170,7 @@ export function sanitizePersistedAppData(
     },
     playbackShortcuts: sanitizePlaybackShortcuts(rawData.playbackShortcuts),
     playbackSettings: sanitizePlaybackSettings(rawData.playbackSettings),
+    themeMode: normalizeThemeMode(rawData.themeMode),
     uiScale: normalizeUiScale(rawData.uiScale),
     v1ToV2UpgradePreferences: sanitizeV1ToV2UpgradePreferences(
       rawData.v1ToV2UpgradePreferences,
@@ -195,6 +201,7 @@ export function buildPersistedAppData({
   selectedLibraryCategory,
   selectedPlaylistId,
   selectedSongIndex,
+  themeMode = defaultThemeMode,
   uiScale = defaultUiScale,
   v1ToV2UpgradePreferences =
     createDefaultV1ToV2UpgradePreferences(),
@@ -221,6 +228,7 @@ export function buildPersistedAppData({
   selectedLibraryCategory: LibraryCategoryId;
   selectedPlaylistId: string | null;
   selectedSongIndex: number | null;
+  themeMode?: ThemeMode;
   uiScale?: UiScale;
   v1ToV2UpgradePreferences?: V1ToV2UpgradePreferences;
 }): PersistedAppData {
@@ -292,6 +300,7 @@ export function buildPersistedAppData({
       playbackMode,
       playbackSpeed: normalizePlaybackSpeed(playbackSpeed),
     },
+    themeMode: normalizeThemeMode(themeMode),
     uiScale: normalizeUiScale(uiScale),
     v1ToV2UpgradePreferences: sanitizeV1ToV2UpgradePreferences(
       v1ToV2UpgradePreferences,

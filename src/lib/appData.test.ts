@@ -18,6 +18,7 @@ import { defaultPlaybackShortcuts } from "../types/playbackShortcuts";
 import { buildPersistedAppData, sanitizePersistedAppData } from "./appData";
 import { defaultAccentColor } from "./accentColor";
 import { defaultUiScale } from "./uiScale";
+import { defaultThemeMode } from "./theme";
 import { createLocalSongMetadata } from "./libraryCollections";
 import { sortLibraryItems } from "./librarySorting";
 import { getLibrarySongCategory, moveLocalLibrarySong } from "./libraryGroups";
@@ -416,6 +417,41 @@ describe("UI size persistence", () => {
     expect(sanitized?.accentColor).toBe("#12abef");
     expect(sanitized?.alwaysOnTop).toBe(true);
   });
+});
+
+describe("theme mode persistence", () => {
+  it.each(["system", "light", "dark"] as const)(
+    "saves and restores %s across a JSON round trip",
+    (themeMode) => {
+      const saved = JSON.parse(
+        JSON.stringify(buildMinimalPersistedAppData({ themeMode })),
+      );
+
+      expect(saved.themeMode).toBe(themeMode);
+      expect(sanitizePersistedAppData(saved)?.themeMode).toBe(themeMode);
+    },
+  );
+
+  it("defaults old data without a theme mode to following the system", () => {
+    const oldData: Record<string, unknown> = {
+      ...buildMinimalPersistedAppData(),
+    };
+    delete oldData.themeMode;
+
+    expect(sanitizePersistedAppData(oldData)?.themeMode).toBe(defaultThemeMode);
+  });
+
+  it.each(["auto", "darkness", null, 1])(
+    "replaces invalid stored theme mode %s with following the system",
+    (themeMode) => {
+      expect(
+        sanitizePersistedAppData({
+          ...buildMinimalPersistedAppData(),
+          themeMode,
+        })?.themeMode,
+      ).toBe(defaultThemeMode);
+    },
+  );
 });
 
 describe("library sorting persistence", () => {
